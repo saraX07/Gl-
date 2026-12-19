@@ -1,5 +1,5 @@
-from datetime import datetime, timedelta, timezone
 import random
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, selectinload
@@ -14,11 +14,15 @@ from app.models.question import Question
 from app.models.quiz import Quiz
 from app.models.user import User, UserRole
 from app.schemas.attempt import (
+    ActiveAttemptOut,
     AttemptResultOut,
     DifficultyBreakdownOut,
     LeaderboardEntryOut,
     QuestionCorrectionOut,
     QuizLeaderboardOut,
+    SaveAnswerIn,
+    SaveAnswerOut,
+    SavedAnswerOut,
     StartAttemptOut,
     StudentAttemptSummaryOut,
     SubmitAttemptIn,
@@ -180,6 +184,172 @@ def start_attempt(db: Session, quiz_id: int, student_id: int) -> StartAttemptOut
     )
 
 
+def _compute_percentage(score: float, max_score: float) -> float:
+    if max_score <= 0:
+        return 0.0
+    return round((max(0.0, score) / max_score) * 100, 1)
+
+
+def get_active_attempt(
+    db: Session, attempt_id: int, student_id: int
+) -> ActiveAttemptOut:
+    """Récupère une tentative appartenant à l'étudiant avec ses réponses sauvegardées."""
+    attempt = (
+        db.query(Attempt)
+        .options(
+            selectinload(Attempt.quiz),
+            selectinload(Attempt.attempt_questions)
+            .selectinload(AttemptQuestion.question)
+            .selectinload(Question.choices),
+            selectinload(Attempt.answers),
+        )
+        .filter(Attempt.id == attempt_id)
+        .first()
+    )
+    if attempt is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Tentative introuvable."
+        )
+    if attempt.student_id != student_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cette tentative ne vous appartient pas.",
+        )
+
+    now = datetime.now(timezone.utc)
+    quiz = attempt.quiz
+    started_utc = _ensure_utc(attempt.started_at)
+    expires_utc = _ensure_utc(attempt.expires_at)
+    deadline_with_grace = expires_utc + timedelta(seconds=quiz.network_grace_seconds)
+
+    if attempt.status == AttemptStatus.IN_PROGRESS.value and now > deadline_with_grace:
+        attempt.status = AttemptStatus.EXPIRED.value
+        db.commit()
+
+    saved_answers = [
+        SavedAnswerOut(
+            question_id=a.question_id,
+            selected_choice_id=a.selected_choice_id,
+        )
+        for a in attempt.answers
+    ]
+
+    if attempt.status != AttemptStatus.IN_PROGRESS.value:
+        return ActiveAttemptOut(
+            attempt_id=attempt.id,
+            quiz_id=quiz.id,
+            quiz_title=quiz.title,
+            status=AttemptStatus(attempt.status),
+            duration_minutes=quiz.duration_minutes,
+            started_at=started_utc,
+            expires_at=expires_utc,
+            remaining_seconds=0,
+            saved_answers=saved_answers,
+            questions=[],
+        )
+
+    remaining = max(0, int((expires_utc - now).total_seconds()))
+    ordered_questions = [aq.question for aq in attempt.attempt_questions]
+
+    return ActiveAttemptOut(
+        attempt_id=attempt.id,
+        quiz_id=quiz.id,
+        quiz_title=quiz.title,
+        status=AttemptStatus.IN_PROGRESS,
+        duration_minutes=quiz.duration_minutes,
+        started_at=started_utc,
+        expires_at=expires_utc,
+        remaining_seconds=remaining,
+        saved_answers=saved_answers,
+        questions=ordered_questions,
+    )
+
+
+def save_attempt_answer(
+    db: Session, attempt_id: int, student_id: int, data: SaveAnswerIn
+) -> SaveAnswerOut:
+    """Enregistre ou met à jour la réponse d'un étudiant pendant une tentative active."""
+    attempt = (
+        db.query(Attempt)
+        .options(
+            selectinload(Attempt.quiz),
+            selectinload(Attempt.attempt_questions)
+            .selectinload(AttemptQuestion.question)
+            .selectinload(Question.choices),
+            selectinload(Attempt.answers),
+        )
+        .filter(Attempt.id == attempt_id)
+        .first()
+    )
+    if attempt is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Tentative introuvable."
+        )
+    if attempt.student_id != student_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cette tentative ne vous appartient pas.",
+        )
+    if attempt.status != AttemptStatus.IN_PROGRESS.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cette tentative n'est plus en cours.",
+        )
+
+    now = datetime.now(timezone.utc)
+    quiz = attempt.quiz
+    if not is_submission_on_time(
+        attempt.started_at, now, quiz.duration_minutes, quiz.network_grace_seconds
+    ):
+        attempt.status = AttemptStatus.EXPIRED.value
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Temps dépassé. Impossible d'enregistrer la réponse.",
+        )
+
+    question_by_id = {aq.question_id: aq.question for aq in attempt.attempt_questions}
+    question = question_by_id.get(data.question_id)
+    if question is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cette question ne fait pas partie de cette tentative.",
+        )
+
+    if data.selected_choice_id is not None:
+        valid_choice_ids = {c.id for c in question.choices}
+        if data.selected_choice_id not in valid_choice_ids:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Ce choix n'appartient pas à cette question.",
+            )
+
+    existing_answer = next(
+        (a for a in attempt.answers if a.question_id == data.question_id), None
+    )
+    if existing_answer is not None:
+        existing_answer.selected_choice_id = data.selected_choice_id
+        existing_answer.is_correct = False
+        existing_answer.points_awarded = 0.0
+    else:
+        attempt.answers.append(
+            AttemptAnswer(
+                question_id=data.question_id,
+                selected_choice_id=data.selected_choice_id,
+                is_correct=False,
+                points_awarded=0.0,
+            )
+        )
+
+    db.commit()
+    return SaveAnswerOut(
+        attempt_id=attempt.id,
+        question_id=data.question_id,
+        selected_choice_id=data.selected_choice_id,
+        saved=True,
+    )
+
+
 def submit_attempt(
     db: Session, attempt_id: int, student_id: int, data: SubmitAttemptIn
 ) -> AttemptResultOut:
@@ -190,6 +360,7 @@ def submit_attempt(
             selectinload(Attempt.attempt_questions)
             .selectinload(AttemptQuestion.question)
             .selectinload(Question.choices),
+            selectinload(Attempt.answers),
         )
         .filter(Attempt.id == attempt_id)
         .first()
@@ -222,7 +393,11 @@ def submit_attempt(
             detail="Temps dépassé (au-delà de la durée autorisée et de la marge réseau). Soumission refusée.",
         )
 
-    submitted_map = {a.question_id: a.selected_choice_id for a in data.answers}
+    # Fusionne les réponses déjà sauvegardées côté serveur avec celles envoyées à la soumission
+    existing_by_qid = {a.question_id: a for a in attempt.answers}
+    effective_map = {a.question_id: a.selected_choice_id for a in attempt.answers}
+    for submitted in data.answers:
+        effective_map[submitted.question_id] = submitted.selected_choice_id
 
     correct_count = 0
     wrong_count = 0
@@ -230,7 +405,7 @@ def submit_attempt(
 
     for aq in attempt.attempt_questions:
         q = aq.question
-        selected_id = submitted_map.get(q.id)
+        selected_id = effective_map.get(q.id)
         valid_choice_ids = {c.id for c in q.choices}
         correct_choice_id = next((c.id for c in q.choices if c.is_correct), None)
 
@@ -250,14 +425,20 @@ def submit_attempt(
             awarded = -quiz.points_wrong
             stored_choice_id = selected_id
 
-        attempt.answers.append(
-            AttemptAnswer(
-                question_id=q.id,
-                selected_choice_id=stored_choice_id,
-                is_correct=is_correct,
-                points_awarded=awarded,
+        existing_answer = existing_by_qid.get(q.id)
+        if existing_answer is not None:
+            existing_answer.selected_choice_id = stored_choice_id
+            existing_answer.is_correct = is_correct
+            existing_answer.points_awarded = awarded
+        else:
+            attempt.answers.append(
+                AttemptAnswer(
+                    question_id=q.id,
+                    selected_choice_id=stored_choice_id,
+                    is_correct=is_correct,
+                    points_awarded=awarded,
+                )
             )
-        )
 
     total_q = len(attempt.attempt_questions)
     attempt.status = AttemptStatus.SUBMITTED.value
@@ -389,21 +570,23 @@ def _build_attempt_result(db: Session, attempt_id: int) -> AttemptResultOut:
         quiz_id=quiz.id,
         quiz_title=quiz.title,
         status=AttemptStatus(attempt.status),
-        score=attempt.score,
+        results_available=is_submitted,
+        score=attempt.score if is_submitted else 0.0,
         max_score=attempt.max_score,
-        success_percentage=success_percentage,
-        correct_count=attempt.correct_count,
-        wrong_count=attempt.wrong_count,
-        blank_count=attempt.blank_count,
+        success_percentage=success_percentage if is_submitted else 0.0,
+        correct_count=attempt.correct_count if is_submitted else 0,
+        wrong_count=attempt.wrong_count if is_submitted else 0,
+        blank_count=attempt.blank_count if is_submitted else 0,
         total_questions=total_questions,
         points_correct=quiz.points_correct,
         points_wrong=quiz.points_wrong,
+        points_unanswered=0.0,
         duration_minutes=quiz.duration_minutes,
         elapsed_seconds=elapsed,
-        rank=rank,
+        rank=rank if is_submitted else None,
         total_participants=total_participants,
         submitted_at=attempt.submitted_at,
-        difficulty_breakdown=breakdown,
+        difficulty_breakdown=breakdown if is_submitted else [],
         corrections=corrections,
     )
 
@@ -460,6 +643,7 @@ def list_student_attempts(
                 status=AttemptStatus(a.status),
                 score=a.score,
                 max_score=a.max_score,
+                percentage=_compute_percentage(a.score, a.max_score),
                 rank=rank,
                 total_participants=total,
                 submitted_at=a.submitted_at,
@@ -527,6 +711,7 @@ def get_quiz_leaderboard(db: Session, quiz_id: int) -> QuizLeaderboardOut:
                 student_name=a.student.full_name,
                 score=a.score,
                 max_score=a.max_score,
+                percentage=_compute_percentage(a.score, a.max_score),
                 elapsed_seconds=elapsed,
                 submitted_at=a.submitted_at or a.started_at,
             )

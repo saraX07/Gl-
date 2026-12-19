@@ -22,6 +22,38 @@ class AnswerSubmission(BaseModel):
     selected_choice_id: int | None = None
 
 
+class SaveAnswerIn(BaseModel):
+    question_id: int
+    selected_choice_id: int | None = None
+
+
+class SaveAnswerOut(BaseModel):
+    attempt_id: int
+    question_id: int
+    selected_choice_id: int | None = None
+    saved: bool = True
+
+
+class SavedAnswerOut(BaseModel):
+    question_id: int
+    selected_choice_id: int | None = None
+
+
+class ActiveAttemptOut(BaseModel):
+    """Tentative récupérée pour affichage / reprise après rafraîchissement (sans corrigés)."""
+
+    attempt_id: int
+    quiz_id: int
+    quiz_title: str
+    status: AttemptStatus
+    duration_minutes: int
+    started_at: datetime
+    expires_at: datetime
+    remaining_seconds: int
+    saved_answers: list[SavedAnswerOut] = Field(default_factory=list)
+    questions: list[QuestionStudentOut] = Field(default_factory=list)
+
+
 class SubmitAttemptIn(BaseModel):
     answers: list[AnswerSubmission] = Field(default_factory=list)
 
@@ -52,6 +84,7 @@ class AttemptResultOut(BaseModel):
     quiz_id: int
     quiz_title: str
     status: AttemptStatus
+    results_available: bool = False
     score: float
     max_score: float
     success_percentage: float = 0.0
@@ -61,6 +94,7 @@ class AttemptResultOut(BaseModel):
     total_questions: int
     points_correct: float
     points_wrong: float
+    points_unanswered: float = 0.0
     duration_minutes: int
     elapsed_seconds: int
     rank: int | None = None
@@ -77,6 +111,7 @@ class StudentAttemptSummaryOut(BaseModel):
     status: AttemptStatus
     score: float
     max_score: float
+    percentage: float = 0.0
     rank: int | None = None
     total_participants: int = 0
     submitted_at: datetime | None = None
@@ -88,6 +123,7 @@ class LeaderboardEntryOut(BaseModel):
     student_name: str
     score: float
     max_score: float
+    percentage: float = 0.0
     elapsed_seconds: int
     submitted_at: datetime
 

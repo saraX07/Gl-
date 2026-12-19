@@ -4,17 +4,22 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User, UserRole
 from app.schemas.attempt import (
+    ActiveAttemptOut,
     AttemptResultOut,
     QuizLeaderboardOut,
+    SaveAnswerIn,
+    SaveAnswerOut,
     StartAttemptOut,
     StudentAttemptSummaryOut,
     SubmitAttemptIn,
 )
 from app.security import get_current_user, require_role
 from app.services.attempt_service import (
+    get_active_attempt,
     get_attempt_result,
     get_quiz_leaderboard,
     list_student_attempts,
+    save_attempt_answer,
     start_attempt,
     submit_attempt,
 )
@@ -54,6 +59,27 @@ def get_my_attempts(
 ):
     """Liste les tentatives soumises de l'étudiant connecté."""
     return list_student_attempts(db, current_user.id)
+
+
+@router.get("/attempts/{attempt_id}", response_model=ActiveAttemptOut)
+def get_attempt_detail(
+    attempt_id: int,
+    current_user: User = Depends(require_role(UserRole.STUDENT.value)),
+    db: Session = Depends(get_db),
+):
+    """Récupère une tentative active avec les réponses sauvegardées (sans corrigés)."""
+    return get_active_attempt(db, attempt_id, current_user.id)
+
+
+@router.put("/attempts/{attempt_id}/answers", response_model=SaveAnswerOut)
+def save_answer(
+    attempt_id: int,
+    payload: SaveAnswerIn,
+    current_user: User = Depends(require_role(UserRole.STUDENT.value)),
+    db: Session = Depends(get_db),
+):
+    """Sauvegarde ou met à jour la réponse choisie pendant une tentative en cours."""
+    return save_attempt_answer(db, attempt_id, current_user.id, payload)
 
 
 @router.get("/attempts/{attempt_id}/result", response_model=AttemptResultOut)

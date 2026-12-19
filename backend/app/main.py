@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routes.attempts import router as attempts_router
 from app.routes.auth import router as auth_router
 from app.routes.quizzes import router as quizzes_router
+from app.routes.student import router as student_router
 
 load_dotenv()
 
@@ -37,3 +38,4 @@ def health_check():
 app.include_router(auth_router)
 app.include_router(quizzes_router)
 app.include_router(attempts_router)
+app.include_router(student_router)
