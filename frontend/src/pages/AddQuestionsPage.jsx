@@ -45,6 +45,8 @@ export default function AddQuestionsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [errorQuestionIndex, setErrorQuestionIndex] = useState(null);
+  const [isDirty, setIsDirty] = useState(false);
 
   useEffect(() => {
     setLoadingList(true);
@@ -67,6 +69,8 @@ export default function AddQuestionsPage() {
     setLoadingDetail(true);
     setError("");
     setFeedback("");
+    setErrorQuestionIndex(null);
+    setIsDirty(false);
     fetchTeacherQuizDetail(selectedQuizId, useMock)
       .then((detail) => {
         if (cancelled) return;
@@ -110,12 +114,24 @@ export default function AddQuestionsPage() {
   }
 
   function updateQuestion(qIndex, patch) {
+    setIsDirty(true);
+    setFeedback("");
+    if (errorQuestionIndex === qIndex) {
+      setErrorQuestionIndex(null);
+      setError("");
+    }
     setQuestions((prev) =>
       prev.map((q, idx) => (idx === qIndex ? { ...q, ...patch } : q))
     );
   }
 
   function updateChoiceLabel(qIndex, cIndex, label) {
+    setIsDirty(true);
+    setFeedback("");
+    if (errorQuestionIndex === qIndex) {
+      setErrorQuestionIndex(null);
+      setError("");
+    }
     setQuestions((prev) =>
       prev.map((q, idx) => {
         if (idx !== qIndex) return q;
@@ -130,6 +146,12 @@ export default function AddQuestionsPage() {
   }
 
   function setCorrectChoice(qIndex, cIndex) {
+    setIsDirty(true);
+    setFeedback("");
+    if (errorQuestionIndex === qIndex) {
+      setErrorQuestionIndex(null);
+      setError("");
+    }
     setQuestions((prev) =>
       prev.map((q, idx) => {
         if (idx !== qIndex) return q;
@@ -145,6 +167,8 @@ export default function AddQuestionsPage() {
   }
 
   function addChoice(qIndex) {
+    setIsDirty(true);
+    setFeedback("");
     setQuestions((prev) =>
       prev.map((q, idx) => {
         if (idx !== qIndex || q.choices.length >= 6) return q;
@@ -157,6 +181,8 @@ export default function AddQuestionsPage() {
   }
 
   function removeChoice(qIndex, cIndex) {
+    setIsDirty(true);
+    setFeedback("");
     setQuestions((prev) =>
       prev.map((q, idx) => {
         if (idx !== qIndex || q.choices.length <= 2) return q;
@@ -170,21 +196,44 @@ export default function AddQuestionsPage() {
   }
 
   function removeQuestion(qIndex) {
+    setIsDirty(true);
+    setFeedback("");
+    setErrorQuestionIndex(null);
     setQuestions((prev) => prev.filter((_, idx) => idx !== qIndex));
   }
 
   function addQuestion() {
+    setIsDirty(true);
+    setFeedback("");
     setQuestions((prev) => [
       ...prev,
       createEmptyQuestion(quizDetail?.points_correct || 2),
     ]);
   }
 
+  function reportValidationError(qIndex, message) {
+    setError(message);
+    setErrorQuestionIndex(qIndex);
+    setTimeout(() => {
+      const el = document.getElementById(`question-card-${qIndex}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 30);
+  }
+
   async function handleSave(e) {
-    e.preventDefault();
-    if (!quizDetail) return;
+    if (e && typeof e.preventDefault === "function") {
+      e.preventDefault();
+    }
     setError("");
     setFeedback("");
+    setErrorQuestionIndex(null);
+
+    if (!quizDetail) {
+      setError("Aucun quiz sélectionné. Choisissez un quiz avant d'enregistrer.");
+      return;
+    }
 
     if (questions.length === 0) {
       setError("Ajoutez au moins une question avant d'enregistrer.");
@@ -193,21 +242,34 @@ export default function AddQuestionsPage() {
 
     for (let i = 0; i < questions.length; i += 1) {
       const q = questions[i];
-      if (q.prompt.trim().length < 3) {
-        setError(`Question ${i + 1} : l'énoncé doit contenir au moins 3 caractères.`);
+      if (!q.prompt || q.prompt.trim().length < 3) {
+        reportValidationError(
+          i,
+          `Question ${i + 1} : l'énoncé doit contenir au moins 3 caractères.`
+        );
         return;
       }
       const nonEmpty = q.choices.filter((c) => c.label.trim().length > 0);
       if (nonEmpty.length < 2) {
-        setError(`Question ${i + 1} : saisissez au moins 2 propositions de réponse.`);
+        reportValidationError(
+          i,
+          `Question ${i + 1} : saisissez au moins 2 propositions de réponse non vides.`
+        );
         return;
       }
       if (nonEmpty.filter((c) => c.is_correct).length !== 1) {
-        setError(`Question ${i + 1} : sélectionnez exactement une bonne réponse non vide.`);
+        reportValidationError(
+          i,
+          `Question ${i + 1} : sélectionnez exactement une bonne réponse parmi les propositions remplies.`
+        );
         return;
       }
-      if (Number(q.points) <= 0 || Number.isNaN(Number(q.points))) {
-        setError(`Question ${i + 1} : le nombre de points doit être positif.`);
+      const parsedPoints = Number(q.points);
+      if (Number.isNaN(parsedPoints) || parsedPoints <= 0) {
+        reportValidationError(
+          i,
+          `Question ${i + 1} : le nombre de points doit être un nombre positif.`
+        );
         return;
       }
     }
@@ -217,9 +279,22 @@ export default function AddQuestionsPage() {
       0
     );
 
+    const formattedQuestions = questions.map((q) => ({
+      prompt: q.prompt.trim(),
+      difficulty: q.difficulty,
+      points: Number(q.points),
+      explanation: q.explanation?.trim() || null,
+      choices: q.choices
+        .filter((c) => c.label.trim().length > 0)
+        .map((c) => ({
+          label: c.label.trim(),
+          is_correct: Boolean(c.is_correct),
+        })),
+    }));
+
     setSaving(true);
     try {
-      await saveExistingQuiz(
+      const saved = await saveExistingQuiz(
         quizDetail.id,
         {
           title: quizDetail.title,
@@ -233,23 +308,40 @@ export default function AddQuestionsPage() {
           medium_count: quizDetail.medium_count || 0,
           hard_count: quizDetail.hard_count || 0,
           total_points: Number(totalPoints.toFixed(2)),
-          questions: questions.map((q) => ({
-            prompt: q.prompt.trim(),
-            difficulty: q.difficulty,
-            points: Number(q.points),
-            explanation: q.explanation?.trim() || null,
-            choices: q.choices
-              .filter((c) => c.label.trim().length > 0)
-              .map((c) => ({
-                label: c.label.trim(),
-                is_correct: Boolean(c.is_correct),
-              })),
-          })),
+          questions: formattedQuestions,
         },
         useMock
       );
+
+      setQuizDetail(saved);
+      const savedQuestions = (saved.questions || formattedQuestions).map(
+        (q, idx) => ({
+          id: q.id || `q-${idx}-${Date.now()}`,
+          prompt: q.prompt || "",
+          difficulty: q.difficulty || "MEDIUM",
+          points: Number(q.points ?? formattedQuestions[idx]?.points ?? 2),
+          explanation: q.explanation || "",
+          choices: (q.choices || []).map((c) => ({
+            label: c.label || "",
+            is_correct: Boolean(c.is_correct),
+          })),
+        })
+      );
+      setQuestions(savedQuestions);
+      setQuizzes((prev) =>
+        prev.map((q) =>
+          String(q.id) === String(saved.id)
+            ? {
+                ...q,
+                ...saved,
+                bank_count: savedQuestions.length,
+              }
+            : q
+        )
+      );
+      setIsDirty(false);
       setFeedback(
-        `✅ ${questions.length} question(s) enregistrée(s) avec succès (total : ${Number(
+        `✅ ${savedQuestions.length} question(s) et modifications enregistrées avec succès (total : ${Number(
           totalPoints.toFixed(2)
         )} pts) !`
       );
@@ -354,7 +446,7 @@ export default function AddQuestionsPage() {
                 Chargement des questions du quiz...
               </div>
             ) : (
-              <form onSubmit={handleSave} className="quiz-form-stack">
+              <form onSubmit={handleSave} noValidate className="quiz-form-stack">
                 <section className="summary-strip" style={{ marginTop: 0 }}>
                   <div>
                     <span className="muted-text">Total questions</span>
@@ -382,7 +474,13 @@ export default function AddQuestionsPage() {
 
                 <div className="questions-editor-list">
                   {questions.map((q, qIndex) => (
-                    <section key={q.id || qIndex} className="question-editor-card">
+                    <section
+                      key={q.id || qIndex}
+                      id={`question-card-${qIndex}`}
+                      className={`question-editor-card ${
+                        errorQuestionIndex === qIndex ? "has-error" : ""
+                      }`}
+                    >
                       <div className="question-editor-head">
                         <div className="question-head-meta">
                           <span className="question-num-badge">
@@ -441,10 +539,9 @@ export default function AddQuestionsPage() {
                             <span>⭐ Points attribués à cette question</span>
                             <input
                               type="number"
-                              step="0.25"
+                              step="any"
                               min={0.25}
                               max={50}
-                              required
                               value={q.points}
                               onChange={(e) =>
                                 updateQuestion(qIndex, {
@@ -481,7 +578,6 @@ export default function AddQuestionsPage() {
                                 </span>
                                 <input
                                   type="text"
-                                  required={cIndex < 2}
                                   value={c.label}
                                   onChange={(e) =>
                                     updateChoiceLabel(
@@ -537,6 +633,22 @@ export default function AddQuestionsPage() {
                     </section>
                   ))}
                 </div>
+
+                {error && (
+                  <div className="alert alert-error save-status-banner">
+                    {error}
+                  </div>
+                )}
+                {feedback && (
+                  <div className="alert alert-success save-status-banner">
+                    {feedback}
+                  </div>
+                )}
+                {isDirty && !error && !feedback && (
+                  <div className="alert alert-info save-status-banner">
+                    💡 Modifications non enregistrées. Cliquez sur « Enregistrer » pour sauvegarder vos changements.
+                  </div>
+                )}
 
                 <div className="inline-add-bar">
                   <button

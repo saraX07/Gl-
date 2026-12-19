@@ -190,7 +190,11 @@ export default function CreateQuizPage() {
         {loading ? (
           <div className="empty-state-card">Chargement du quiz...</div>
         ) : (
-          <form onSubmit={(e) => handleSave(e, false)} className="quiz-form-stack">
+          <form
+            onSubmit={(e) => handleSave(e, false)}
+            noValidate
+            className="quiz-form-stack"
+          >
             <section className="panel-card">
               <h2>🎯 Informations générales</h2>
               <p className="muted-text" style={{ margin: "0.3rem 0 1rem" }}>
@@ -378,6 +382,12 @@ export default function CreateQuizPage() {
                 </div>
               </div>
             </section>
+
+            {error && (
+              <div className="alert alert-error save-status-banner">
+                {error}
+              </div>
+            )}
 
             <div className="form-actions-bar">
               <Link to="/teacher/quizzes" className="btn btn-outline">

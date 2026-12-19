@@ -543,6 +543,16 @@
   box-shadow: var(--shadow-sm);
 }
 
+.question-editor-card.has-error {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+}
+
+.save-status-banner {
+  margin-top: 1rem;
+  margin-bottom: 0;
+}
+
 .inline-add-bar {
   display: flex;
   align-items: center;

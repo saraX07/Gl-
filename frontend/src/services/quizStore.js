@@ -295,7 +295,9 @@ function saveDemoQuizzes(list) {
   try {
     localStorage.setItem(DEMO_STORE_KEY, JSON.stringify(list));
   } catch {
-    // Ignore storage quota errors
+    throw new Error(
+      "Impossible d'enregistrer dans le stockage local du navigateur (espace plein ou bloqué)."
+    );
   }
 }
 
@@ -443,6 +445,10 @@ export async function saveExistingQuiz(quizId, payload, useMock) {
 
   if (useMock) {
     const list = loadDemoQuizzes();
+    const exists = list.some((item) => String(item.id) === String(quizId));
+    if (!exists) {
+      throw new Error("Quiz introuvable. Rechargez la page et réessayez.");
+    }
     const updatedList = list.map((item) => {
       if (String(item.id) !== String(quizId)) return item;
       const questions = (apiPayload.questions ?? item.questions ?? []).map(
@@ -460,6 +466,10 @@ export async function saveExistingQuiz(quizId, payload, useMock) {
         })
       );
 
+      const easyAvailable = questions.filter((q) => q.difficulty === "EASY").length;
+      const mediumAvailable = questions.filter((q) => q.difficulty === "MEDIUM").length;
+      const hardAvailable = questions.filter((q) => q.difficulty === "HARD").length;
+
       return hydrateDemoQuiz({
         ...item,
         title: apiPayload.title.trim(),
@@ -471,9 +481,18 @@ export async function saveExistingQuiz(quizId, payload, useMock) {
         ),
         points_correct: Number(apiPayload.points_correct ?? item.points_correct ?? 2),
         points_wrong: Number(apiPayload.points_wrong ?? item.points_wrong ?? 0),
-        easy_count: Number(apiPayload.easy_count ?? item.easy_count ?? 0),
-        medium_count: Number(apiPayload.medium_count ?? item.medium_count ?? 0),
-        hard_count: Number(apiPayload.hard_count ?? item.hard_count ?? 0),
+        easy_count: Math.min(
+          Number(apiPayload.easy_count ?? item.easy_count ?? 0),
+          easyAvailable
+        ),
+        medium_count: Math.min(
+          Number(apiPayload.medium_count ?? item.medium_count ?? 0),
+          mediumAvailable
+        ),
+        hard_count: Math.min(
+          Number(apiPayload.hard_count ?? item.hard_count ?? 0),
+          hardAvailable
+        ),
         total_points:
           typeof total_points === "number" && total_points > 0
             ? total_points
@@ -484,7 +503,6 @@ export async function saveExistingQuiz(quizId, payload, useMock) {
 
     saveDemoQuizzes(updatedList);
     const updated = updatedList.find((q) => String(q.id) === String(quizId));
-    if (!updated) throw new Error("Quiz introuvable.");
     return updated;
   }
 
