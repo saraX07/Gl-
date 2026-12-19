@@ -1,12 +1,20 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
+<<<<<<< HEAD
 import { StudentRouteGuard } from "./components/student";
 import AttemptResultPage from "./pages/AttemptResultPage";
 import AvailableQuizzesPage from "./pages/AvailableQuizzesPage";
+=======
+import AddQuestionsPage from "./pages/AddQuestionsPage";
+import AttemptResultPage from "./pages/AttemptResultPage";
+import CreateQuizPage from "./pages/CreateQuizPage";
+import ImportQuestionsPage from "./pages/ImportQuestionsPage";
+>>>>>>> 8797ea08c07272fade95b81f63f38079e5fe1836
 import LandingPage from "./pages/LandingPage";
 import LeaderboardPage from "./pages/LeaderboardPage";
 import LoginPage from "./pages/LoginPage";
+import ManageQuizzesPage from "./pages/ManageQuizzesPage";
 import QuizFormPage from "./pages/QuizFormPage";
 import QuizInstructionsPage from "./pages/QuizInstructionsPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -15,6 +23,7 @@ import StudentLeaderboardPage from "./pages/StudentLeaderboardPage";
 import StudentResultsPage from "./pages/StudentResultsPage";
 import TakeQuizPage from "./pages/TakeQuizPage";
 import TeacherDashboardPage from "./pages/TeacherDashboardPage";
+import TeacherOverviewPage from "./pages/TeacherOverviewPage";
 
 function HomeView() {
   const { user, loading } = useAuth();
@@ -52,7 +61,7 @@ export default function App() {
             path="/teacher"
             element={
               <ProtectedRoute allowedRoles={["TEACHER"]}>
-                <TeacherDashboardPage />
+                <TeacherOverviewPage />
               </ProtectedRoute>
             }
           />
@@ -69,6 +78,70 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={["TEACHER"]}>
                 <QuizFormPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["TEACHER"]}>
+                <TeacherOverviewPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/quizzes"
+            element={
+              <ProtectedRoute allowedRoles={["TEACHER"]}>
+                <ManageQuizzesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/quizzes/create"
+            element={
+              <ProtectedRoute allowedRoles={["TEACHER"]}>
+                <CreateQuizPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/quizzes/:quizId/manage-edit"
+            element={
+              <ProtectedRoute allowedRoles={["TEACHER"]}>
+                <CreateQuizPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/questions"
+            element={
+              <ProtectedRoute allowedRoles={["TEACHER"]}>
+                <AddQuestionsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/quizzes/:quizId/questions"
+            element={
+              <ProtectedRoute allowedRoles={["TEACHER"]}>
+                <AddQuestionsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/import"
+            element={
+              <ProtectedRoute allowedRoles={["TEACHER"]}>
+                <ImportQuestionsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/quizzes/:quizId/import"
+            element={
+              <ProtectedRoute allowedRoles={["TEACHER"]}>
+                <ImportQuestionsPage />
               </ProtectedRoute>
             }
           />
