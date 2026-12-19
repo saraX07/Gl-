@@ -22,7 +22,6 @@ import StudentDashboardPage from "./pages/StudentDashboardPage";
 import StudentLeaderboardPage from "./pages/StudentLeaderboardPage";
 import StudentResultsPage from "./pages/StudentResultsPage";
 import TakeQuizPage from "./pages/TakeQuizPage";
-import TeacherDashboardPage from "./pages/TeacherDashboardPage";
 import TeacherOverviewPage from "./pages/TeacherOverviewPage";
 
 function HomeView() {
