@@ -1,0 +1,100 @@
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+from app.models.attempt import AttemptStatus
+from app.schemas.quiz import QuestionStudentOut
+
+
+class StartAttemptOut(BaseModel):
+    attempt_id: int
+    quiz_id: int
+    quiz_title: str
+    duration_minutes: int
+    started_at: datetime
+    expires_at: datetime
+    remaining_seconds: int
+    questions: list[QuestionStudentOut]
+
+
+class AnswerSubmission(BaseModel):
+    question_id: int
+    selected_choice_id: int | None = None
+
+
+class SubmitAttemptIn(BaseModel):
+    answers: list[AnswerSubmission] = Field(default_factory=list)
+
+
+class DifficultyBreakdownOut(BaseModel):
+    difficulty: str
+    correct: int
+    total: int
+
+
+class QuestionCorrectionOut(BaseModel):
+    """Correction détaillée d'une question, renvoyée uniquement après soumission."""
+
+    question_id: int
+    prompt: str
+    difficulty: str
+    selected_choice_id: int | None = None
+    selected_choice_label: str | None = None
+    correct_choice_id: int | None = None
+    correct_choice_label: str | None = None
+    is_correct: bool
+    points_awarded: float
+    explanation: str | None = None
+
+
+class AttemptResultOut(BaseModel):
+    attempt_id: int
+    quiz_id: int
+    quiz_title: str
+    status: AttemptStatus
+    score: float
+    max_score: float
+    success_percentage: float = 0.0
+    correct_count: int
+    wrong_count: int
+    blank_count: int
+    total_questions: int
+    points_correct: float
+    points_wrong: float
+    duration_minutes: int
+    elapsed_seconds: int
+    rank: int | None = None
+    total_participants: int = 0
+    submitted_at: datetime | None = None
+    difficulty_breakdown: list[DifficultyBreakdownOut] = Field(default_factory=list)
+    corrections: list[QuestionCorrectionOut] = Field(default_factory=list)
+
+
+class StudentAttemptSummaryOut(BaseModel):
+    attempt_id: int
+    quiz_id: int
+    quiz_title: str
+    status: AttemptStatus
+    score: float
+    max_score: float
+    rank: int | None = None
+    total_participants: int = 0
+    submitted_at: datetime | None = None
+
+
+class LeaderboardEntryOut(BaseModel):
+    rank: int
+    student_id: int
+    student_name: str
+    score: float
+    max_score: float
+    elapsed_seconds: int
+    submitted_at: datetime
+
+
+class QuizLeaderboardOut(BaseModel):
+    quiz_id: int
+    quiz_title: str
+    total_participants: int
+    average_score: float
+    entries: list[LeaderboardEntryOut]

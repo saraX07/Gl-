@@ -1,0 +1,74 @@
+from fastapi.testclient import TestClient
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.database import Base, get_db
+from app.main import app
+from app.security import hash_password, verify_password
+
+SQLALCHEMY_TEST_URL = "sqlite:///./test_auth.db"
+engine = create_engine(SQLALCHEMY_TEST_URL, connect_args={"check_same_thread": False})
+TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+@pytest.fixture(autouse=True)
+def setup_test_db():
+    Base.metadata.create_all(bind=engine)
+    yield
+    Base.metadata.drop_all(bind=engine)
+
+
+def override_get_db():
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+app.dependency_overrides[get_db] = override_get_db
+client = TestClient(app)
+
+
+def test_password_hashing():
+    hashed = hash_password("secret123")
+    assert hashed != "secret123"
+    assert verify_password("secret123", hashed) is True
+    assert verify_password("mauvais", hashed) is False
+
+
+def test_register_login_and_me():
+    res = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Sara Prof",
+            "email": "sara@univ.dz",
+            "password": "password123",
+            "role": "TEACHER",
+        },
+    )
+    assert res.status_code == 201
+    data = res.json()
+    assert data["user"]["role"] == "TEACHER"
+    token = data["access_token"]
+
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["email"] == "sara@univ.dz"
+
+
+def test_duplicate_email_returns_409():
+    payload = {
+        "full_name": "Ali Etudiant",
+        "email": "ali@univ.dz",
+        "password": "password123",
+        "role": "STUDENT",
+    }
+    assert client.post("/api/auth/register", json=payload).status_code == 201
+    assert client.post("/api/auth/register", json=payload).status_code == 409
+
+
+def test_me_without_token_returns_401():
+    res = client.get("/api/auth/me")
+    assert res.status_code == 401

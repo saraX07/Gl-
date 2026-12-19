@@ -1,0 +1,15 @@
+# Dépendances de base du backend QuizArena
+fastapi
+uvicorn
+sqlalchemy
+psycopg2-binary
+pydantic[email]
+alembic
+python-dotenv
+pyjwt
+bcrypt
+python-multipart
+httpx
+pytest
+black
+ruff
