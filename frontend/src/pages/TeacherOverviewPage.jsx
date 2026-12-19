@@ -1,0 +1,319 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../AuthContext";
+import ConfirmDialog from "../components/ConfirmDialog";
+import QuizDetailsModal from "../components/QuizDetailsModal";
+import Sidebar from "../components/TeacherSidebar";
+import {
+  fetchTeacherQuizzes,
+  removeTeacherQuiz,
+  setQuizPublishStatus,
+  shouldUseMock,
+} from "../services/quizStore";
+
+export default function TeacherOverviewPage() {
+  const { user, isDemo } = useAuth();
+  const useMock = shouldUseMock(user, isDemo);
+
+  const [quizzes, setQuizzes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [quizToDelete, setQuizToDelete] = useState(null);
+  const [quizToView, setQuizToView] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  async function loadQuizzes() {
+    setError("");
+    setLoading(true);
+    try {
+      const data = await fetchTeacherQuizzes(useMock);
+      setQuizzes(data);
+    } catch (err) {
+      setError(err.message || "Impossible de charger vos quiz.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadQuizzes();
+  }, [useMock]);
+
+  async function handleTogglePublish(quiz) {
+    setBusyId(quiz.id);
+    setError("");
+    setFeedback("");
+    try {
+      const updated = await setQuizPublishStatus(
+        quiz.id,
+        !quiz.is_published,
+        useMock
+      );
+      setQuizzes((prev) =>
+        prev.map((q) => (q.id === updated.id ? { ...q, ...updated } : q))
+      );
+      setFeedback(
+        updated.is_published
+          ? `Le quiz « ${updated.title} » est maintenant publié ! 🚀`
+          : `Le quiz « ${updated.title} » est repassé en brouillon.`
+      );
+    } catch (err) {
+      setError(err.message || "Impossible de changer le statut.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!quizToDelete) return;
+    setBusyId(quizToDelete.id);
+    setError("");
+    setFeedback("");
+    try {
+      await removeTeacherQuiz(quizToDelete.id, useMock);
+      setQuizzes((prev) => prev.filter((q) => q.id !== quizToDelete.id));
+      setFeedback(`Quiz « ${quizToDelete.title} » supprimé avec succès.`);
+      setQuizToDelete(null);
+    } catch (err) {
+      setError(err.message || "Suppression impossible.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const totalQuestions = quizzes.reduce(
+    (sum, q) => sum + Number(q.bank_count ?? q.questions?.length ?? 0),
+    0
+  );
+  const publishedCount = quizzes.filter((q) => q.is_published).length;
+  const totalParticipants = quizzes.reduce(
+    (sum, q) => sum + Number(q.participants_count || 0),
+    0
+  );
+  const recentQuizzes = quizzes.slice(0, 4);
+
+  return (
+    <div className="dashboard-layout">
+      <Sidebar defaultRole="TEACHER" />
+
+      <main className="dashboard-main">
+        <section className="welcome-banner">
+          <div>
+            <h1>Bonjour, {user?.full_name || "Dr Karim Haddad"} ! 👋</h1>
+            <p>
+              Créez vos quiz, ajoutez vos QCM et suivez vos évaluations sur
+              QuizArena.
+            </p>
+          </div>
+          <Link to="/teacher/quizzes/create" className="btn btn-primary">
+            + Créer un quiz 🎯
+          </Link>
+        </section>
+
+        {useMock && (
+          <div className="alert alert-info">
+            ✨ Mode aperçu local actif : vos modifications (création, questions,
+            import, suppression) sont enregistrées dans votre navigateur sans
+            backend.
+          </div>
+        )}
+        {error && <div className="alert alert-error">{error}</div>}
+        {feedback && <div className="alert alert-success">{feedback}</div>}
+
+        <div className="stats-grid stats-grid-4">
+          <div className="stat-card">
+            <span className="stat-icon violet">📚</span>
+            <div>
+              <div className="stat-value">{quizzes.length}</div>
+              <div className="stat-label">Quiz créés</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon pink">❓</span>
+            <div>
+              <div className="stat-value">{totalQuestions}</div>
+              <div className="stat-label">Questions au total</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon green">🚀</span>
+            <div>
+              <div className="stat-value">{publishedCount}</div>
+              <div className="stat-label">Quiz publiés</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon amber">🔥</span>
+            <div>
+              <div className="stat-value">{totalParticipants}</div>
+              <div className="stat-label">Participations</div>
+            </div>
+          </div>
+        </div>
+
+        <section className="quick-actions-grid" aria-label="Actions rapides">
+          <Link
+            to="/teacher/quizzes/create"
+            className="quick-action-card primary-cta"
+          >
+            <span className="quick-action-icon">➕</span>
+            <div>
+              <strong>Nouveau quiz</strong>
+              <span className="muted-text">Titre, durée & barème</span>
+            </div>
+          </Link>
+          <Link to="/teacher/questions" className="quick-action-card">
+            <span className="quick-action-icon">🧠</span>
+            <div>
+              <strong>Ajouter des questions</strong>
+              <span className="muted-text">QCM & points par question</span>
+            </div>
+          </Link>
+          <Link to="/teacher/import" className="quick-action-card">
+            <span className="quick-action-icon">📥</span>
+            <div>
+              <strong>Importer CSV / JSON</strong>
+              <span className="muted-text">Aperçu & validation auto</span>
+            </div>
+          </Link>
+          <Link to="/teacher/quizzes" className="quick-action-card">
+            <span className="quick-action-icon">📚</span>
+            <div>
+              <strong>Gérer mes quiz</strong>
+              <span className="muted-text">Rechercher, filtrer & publier</span>
+            </div>
+          </Link>
+        </section>
+
+        {loading ? (
+          <div className="empty-state-card">
+            <p>Chargement de vos quiz...</p>
+          </div>
+        ) : quizzes.length === 0 ? (
+          <section className="empty-state-card">
+            <h2>Vous n&apos;avez pas encore créé de quiz</h2>
+            <p>
+              Créez votre premier quiz pour le proposer à vos étudiants :
+              catégorie, durée, barème et questions se configurent facilement.
+            </p>
+            <Link
+              to="/teacher/quizzes/create"
+              className="btn btn-primary"
+              style={{ marginTop: "1.25rem" }}
+            >
+              + Créer mon premier quiz
+            </Link>
+          </section>
+        ) : (
+          <section className="panel-card">
+            <div className="panel-header">
+              <div>
+                <h2>✨ Quiz récents</h2>
+                <span className="muted-text">
+                  Affichage de {recentQuizzes.length} sur {quizzes.length} quiz
+                </span>
+              </div>
+              <Link to="/teacher/quizzes" className="purple-link">
+                Tout gérer →
+              </Link>
+            </div>
+
+            <div className="quiz-list">
+              {recentQuizzes.map((quiz) => (
+                <div key={quiz.id} className="quiz-row">
+                  <div className="quiz-row-info">
+                    <div className="quiz-row-title-line">
+                      <span className="quiz-row-title">{quiz.title}</span>
+                      <span className="category-pill">
+                        {quiz.category || "Génie logiciel"}
+                      </span>
+                    </div>
+                    <div className="quiz-row-meta">
+                      ❓ {quiz.bank_count ?? quiz.questions?.length ?? 0}{" "}
+                      questions · ⏱️ {quiz.duration_minutes} min · ⭐{" "}
+                      {quiz.total_points ??
+                        (quiz.drawn_questions_count || 0) *
+                          (quiz.points_correct || 2)}{" "}
+                      pts · 👥 {quiz.participants_count || 0} participant(s)
+                    </div>
+                  </div>
+
+                  <div className="quiz-row-actions">
+                    <span
+                      className={`status-pill ${
+                        quiz.is_published ? "published" : "draft"
+                      }`}
+                    >
+                      {quiz.is_published ? "✅ Publié" : "📝 Brouillon"}
+                    </span>
+
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => setQuizToView(quiz)}
+                    >
+                      👁️ Détails
+                    </button>
+
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      disabled={busyId === quiz.id}
+                      onClick={() => handleTogglePublish(quiz)}
+                    >
+                      {quiz.is_published ? "Dépublier" : "Publier"}
+                    </button>
+
+                    <Link
+                      to={`/teacher/quizzes/${quiz.id}/questions`}
+                      className="btn btn-outline btn-sm"
+                    >
+                      Questions
+                    </Link>
+
+                    <Link
+                      to={`/teacher/quizzes/${quiz.id}/manage-edit`}
+                      className="btn btn-outline btn-sm"
+                    >
+                      Modifier
+                    </Link>
+
+                    <button
+                      type="button"
+                      className="btn btn-danger-outline btn-sm"
+                      disabled={busyId === quiz.id}
+                      onClick={() => setQuizToDelete(quiz)}
+                    >
+                      Supprimer
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {quizToView && (
+          <QuizDetailsModal
+            quiz={quizToView}
+            useMock={useMock}
+            onClose={() => setQuizToView(null)}
+          />
+        )}
+
+        {quizToDelete && (
+          <ConfirmDialog
+            title="Supprimer ce quiz ?"
+            message={`Le quiz « ${quizToDelete.title} » et les résultats de ses participants seront définitivement supprimés. Cette action est irréversible.`}
+            confirmLabel="Supprimer définitivement"
+            danger
+            busy={busyId === quizToDelete.id}
+            onCancel={() => setQuizToDelete(null)}
+            onConfirm={handleConfirmDelete}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
