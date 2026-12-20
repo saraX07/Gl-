@@ -33,6 +33,9 @@ jobs:
         run: black --check .
 
       - name: Run pytest
+        env:
+          DATABASE_URL: sqlite:///./test_ci.db
+          JWT_SECRET_KEY: ci-test-secret-key
         run: pytest
 
   frontend:
