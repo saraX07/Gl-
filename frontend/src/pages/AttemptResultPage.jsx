@@ -1,10 +1,28 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  Award,
+  CheckCircle2,
+  Clock,
+  Lock,
+  MinusCircle,
+  TrendingUp,
+  Trophy,
+  XCircle,
+} from "lucide-react";
 import { useAuth } from "../AuthContext";
-import { getAttemptResult } from "../api";
 import { TrophyIllustration } from "../components/Illustrations";
 import Sidebar from "../components/Sidebar";
-import { DEMO_RESULT } from "../demoData";
+import {
+  ErrorMessage,
+  LoadingSpinner,
+  ProgressBar,
+  ResultCard,
+  StatCard,
+  StudentLayout,
+} from "../components/student";
+import { getAttemptResult } from "../services/studentApi";
 
 const DIFF_LABELS = {
   EASY: "Facile",
@@ -12,225 +30,203 @@ const DIFF_LABELS = {
   HARD: "Difficile",
 };
 
-function formatDuration(seconds) {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins} min ${secs} s`;
+function formatDuration(seconds = 0) {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins} min ${String(secs).padStart(2, "0")} s`;
 }
 
 export default function AttemptResultPage() {
   const { attemptId } = useParams();
-  const { user, isDemo } = useAuth();
+  const { user } = useAuth();
+  const isTeacher = user?.role?.toLowerCase() === "teacher";
+
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!user || isDemo) {
-      setResult(DEMO_RESULT);
+  const loadResult = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await getAttemptResult(attemptId);
+      setResult(data);
+    } catch (err) {
+      setError(err.message || "Impossible de charger le résultat.");
+    } finally {
       setLoading(false);
-      return;
     }
-    getAttemptResult(attemptId)
-      .then(setResult)
-      .catch((err) => setError(err.message || "Impossible de charger le résultat."))
-      .finally(() => setLoading(false));
   }, [attemptId]);
 
-  const percent =
-    result && result.success_percentage !== undefined
-      ? result.success_percentage
-      : result && result.total_questions > 0
-      ? Math.round((result.correct_count / result.total_questions) * 100)
-      : 0;
+  useEffect(() => {
+    loadResult();
+  }, [loadResult]);
 
-  return (
-    <div className="dashboard-layout">
-      <Sidebar />
+  const normalizedStatus = (result?.status || "").toLowerCase();
+  const isConfirmedSubmitted =
+    result &&
+    normalizedStatus === "submitted" &&
+    result.results_available !== false;
 
-      <main className="dashboard-main">
-        {loading ? (
-          <div className="empty-state-card">Chargement des résultats...</div>
-        ) : error ? (
-          <div className="alert alert-error">{error}</div>
-        ) : (
-          <>
-            <div className="dashboard-header">
-              <div>
-                <div className="breadcrumb">
-                  <Link to="/student/results">Mes résultats</Link> /{" "}
-                  <span>{result.quiz_title}</span>
-                </div>
-                <h1>🎉 Résultats du quiz</h1>
-                <p className="subtitle">
-                  Corrigé automatiquement côté serveur.
-                </p>
-              </div>
-              <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-                <Link to="/student" className="btn btn-outline">
-                  Retour au tableau de bord
-                </Link>
-                <Link
-                  to={`/quizzes/${result.quiz_id}/leaderboard`}
-                  className="btn btn-primary"
-                >
-                  Voir le classement
-                </Link>
-              </div>
+  const percent = result?.success_percentage ?? 0;
+  const wrongPenaltyAbs = Math.abs(Number(result?.points_wrong ?? 0));
+
+  const backToResults = isTeacher ? "/teacher" : "/student/results";
+  const leaderboardLink = isTeacher
+    ? `/quizzes/${result?.quiz_id}/leaderboard`
+    : `/student/leaderboard?quizId=${result?.quiz_id}`;
+
+  const content = (
+    <>
+      <ErrorMessage
+        title="Résultat indisponible"
+        message={error}
+        onRetry={loadResult}
+      />
+
+      {loading ? (
+        <div className="panel-card">
+          <LoadingSpinner label="Chargement des résultats et de la correction..." />
+        </div>
+      ) : result && !isConfirmedSubmitted ? (
+        <div className="empty-state-card">
+          <Lock
+            size={36}
+            style={{ color: "var(--violet)", marginBottom: "0.75rem" }}
+            aria-hidden="true"
+          />
+          <h2>Correction non encore disponible</h2>
+          <p>
+            Les bonnes réponses et le score détaillé ne seront affichés qu&apos;une
+            fois que le serveur aura confirmé la soumission de cette tentative.
+          </p>
+          {normalizedStatus === "in_progress" && (
+            <div style={{ marginTop: "1.25rem" }}>
+              <Link
+                to={`/student/attempts/${result.attempt_id}`}
+                className="btn btn-primary"
+              >
+                Reprendre le quiz
+              </Link>
             </div>
-
+          )}
+        </div>
+      ) : (
+        result && (
+          <>
             <section className="result-hero-banner">
               <div className="result-hero-left">
                 <TrophyIllustration />
                 <div>
                   <span className="quiz-badge">
                     {percent >= 75
-                      ? "Excellent ! ⭐"
+                      ? "Excellente performance"
                       : percent >= 50
-                      ? "Bien joué ! 👏"
-                      : "Continuez vos efforts ! 💪"}
+                      ? "Bon résultat"
+                      : "Poursuivez vos efforts"}
                   </span>
-                  <h2 style={{ fontSize: "1.65rem", marginTop: "0.45rem" }}>
-                    🎉 Félicitations !
+                  <h2 style={{ fontSize: "1.6rem", marginTop: "0.45rem" }}>
+                    {result.quiz_title}
                   </h2>
                   <p className="muted-text">
-                    Vous avez terminé « {result.quiz_title} » avec succès.
+                    Corrigé côté serveur
+                    {result.rank
+                      ? ` · Classé(e) ${result.rank}e sur ${result.total_participants} participant(s)`
+                      : ""}
                   </p>
                 </div>
               </div>
 
               <div className="big-score" style={{ textAlign: "right" }}>
-                <div className="muted-text">🏆 Score obtenu</div>
+                <div className="muted-text">Score final</div>
                 <strong>{result.score}</strong>{" "}
                 <span>/ {result.max_score}</span>
               </div>
             </section>
 
-            <div className="stats-grid">
-              <div className="stat-card">
-                <span className="stat-icon amber">🏆</span>
-                <div>
-                  <div className="stat-value">
-                    {result.score} / {result.max_score}
-                  </div>
-                  <div className="stat-label">Score obtenu</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <span className="stat-icon green">📊</span>
-                <div>
-                  <div className="stat-value">
-                    <span style={{ color: "#16a34a" }}>
-                      {result.correct_count}
-                    </span>{" "}
-                    /{" "}
-                    <span style={{ color: "#dc2626" }}>
-                      {result.wrong_count}
-                    </span>
-                  </div>
-                  <div className="stat-label">
-                    Bonnes / mauvaises réponses ({result.blank_count} sans rép.)
-                  </div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <span className="stat-icon violet">📈</span>
-                <div>
-                  <div className="stat-value">{percent}%</div>
-                  <div className="stat-label">Pourcentage de réussite</div>
-                </div>
-              </div>
+            <div className="qa-stats-grid">
+              <StatCard
+                icon={<TrendingUp size={22} />}
+                label="Pourcentage"
+                value={`${percent}%`}
+                hint="Taux de réussite"
+                tone="violet"
+              />
+              <StatCard
+                icon={<CheckCircle2 size={22} />}
+                label="Bonnes réponses"
+                value={result.correct_count}
+                hint={`sur ${result.total_questions} question(s)`}
+                tone="green"
+              />
+              <StatCard
+                icon={<XCircle size={22} />}
+                label="Mauvaises réponses"
+                value={result.wrong_count}
+                hint={
+                  wrongPenaltyAbs > 0
+                    ? `-${wrongPenaltyAbs} pt / erreur`
+                    : "Sans pénalité"
+                }
+                tone="pink"
+              />
+              <StatCard
+                icon={<MinusCircle size={22} />}
+                label="Sans réponse"
+                value={result.blank_count}
+                hint={`${result.points_unanswered ?? 0} pt`}
+                tone="slate"
+              />
             </div>
 
             <div className="result-top-grid">
               <section className="panel-card">
-                <div className="muted-text">📈 Pourcentage de réussite</div>
-                <div className="big-score">
-                  <strong>{percent}%</strong>
-                </div>
-                <div className="preview-bar" style={{ margin: "0.85rem 0" }}>
-                  <div
-                    className="preview-bar-fill"
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-                {result.rank && (
-                  <div className="purple-text" style={{ fontWeight: 700 }}>
-                    🏆 {result.rank}e sur {result.total_participants} participant(s)
+                <div className="panel-header">
+                  <div className="qa-panel-title-group">
+                    <Award size={18} aria-hidden="true" />
+                    <h2>Synthèse de la tentative</h2>
                   </div>
-                )}
-              </section>
-
-              <div className="result-mini-grid">
-                <div className="stat-card">
-                  <div className="muted-text">✅ Bonnes réponses</div>
-                  <div className="stat-value" style={{ color: "#16a34a" }}>
-                    {result.correct_count}
-                  </div>
-                  <div className="muted-text">
-                    sur {result.total_questions} questions
-                  </div>
-                </div>
-                <div className="stat-card">
-                  <div className="muted-text">❌ Mauvaises réponses</div>
-                  <div className="stat-value" style={{ color: "#dc2626" }}>
-                    {result.wrong_count}
-                  </div>
-                  <div className="muted-text">
-                    -{result.points_wrong} pt / erreur
-                  </div>
-                </div>
-                <div className="stat-card">
-                  <div className="muted-text">⚪ Sans réponse</div>
-                  <div className="stat-value">{result.blank_count}</div>
-                  <div className="muted-text">0 point</div>
-                </div>
-                <div className="stat-card">
-                  <div className="muted-text">⏱️ Temps utilisé</div>
-                  <div className="stat-value">
+                  <span className="qa-inline-meta muted-text">
+                    <Clock size={14} aria-hidden="true" />
                     {formatDuration(result.elapsed_seconds)}
-                  </div>
-                  <div className="muted-text">
-                    sur {result.duration_minutes} min
-                  </div>
+                  </span>
                 </div>
-              </div>
-            </div>
 
-            <div className="result-top-grid" style={{ marginTop: "1.5rem" }}>
-              <section className="panel-card">
-                <h2>Barème appliqué</h2>
-                <p className="muted-text" style={{ margin: "0.35rem 0 1rem" }}>
-                  +{result.points_correct} pt par bonne réponse, -
-                  {result.points_wrong} pt par mauvaise réponse.
-                </p>
-                <div className="bareme-rows">
+                <ProgressBar
+                  value={percent}
+                  max={100}
+                  label="Taux de réussite global"
+                  tone={percent >= 50 ? "success" : "brand"}
+                />
+
+                <div className="bareme-rows" style={{ marginTop: "1.25rem" }}>
                   <div>
                     <span>
-                      {result.correct_count} bonne(s) réponse(s) ×{" "}
-                      {result.points_correct}
+                      {result.correct_count} bonne(s) réponse(s) × +
+                      {result.points_correct} pt
                     </span>
-                    <strong style={{ color: "#16a34a" }}>
+                    <strong style={{ color: "var(--success)" }}>
                       +{(result.correct_count * result.points_correct).toFixed(2)}
                     </strong>
                   </div>
                   <div>
                     <span>
-                      {result.wrong_count} mauvaise(s) réponse(s) × -
-                      {result.points_wrong}
+                      {result.wrong_count} mauvaise(s) réponse(s) ×{" "}
+                      {wrongPenaltyAbs > 0 ? `-${wrongPenaltyAbs}` : "0"} pt
                     </span>
-                    <strong style={{ color: "#dc2626" }}>
-                      -{(result.wrong_count * result.points_wrong).toFixed(2)}
+                    <strong style={{ color: "var(--danger)" }}>
+                      {wrongPenaltyAbs > 0 && result.wrong_count > 0
+                        ? `-${(result.wrong_count * wrongPenaltyAbs).toFixed(2)}`
+                        : "0.00"}
                     </strong>
                   </div>
                   <div>
                     <span>{result.blank_count} question(s) sans réponse</span>
-                    <strong>0</strong>
+                    <strong>0.00</strong>
                   </div>
                   <div className="bareme-total">
-                    <strong>Total</strong>
+                    <strong>Total enregistré</strong>
                     <strong>
                       {result.score} / {result.max_score}
                     </strong>
@@ -239,36 +235,34 @@ export default function AttemptResultPage() {
               </section>
 
               <section className="panel-card">
-                <h2>Par niveau de difficulté</h2>
-                <div className="difficulty-bars" style={{ marginTop: "1rem" }}>
-                  {result.difficulty_breakdown.map((item) => {
-                    const pct =
-                      item.total > 0 ? (item.correct / item.total) * 100 : 0;
-                    return (
-                      <div key={item.difficulty} className="diff-bar-row">
-                        <span style={{ width: "80px", fontWeight: 600 }}>
-                          {DIFF_LABELS[item.difficulty] || item.difficulty}
-                        </span>
-                        <div className="preview-bar" style={{ flex: 1 }}>
-                          <div
-                            className="preview-bar-fill"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <span style={{ fontWeight: 600 }}>
-                          {item.correct}/{item.total}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <h2>Performance par difficulté</h2>
+                {Array.isArray(result.difficulty_breakdown) &&
+                result.difficulty_breakdown.length > 0 ? (
+                  <div className="difficulty-bars" style={{ marginTop: "1rem" }}>
+                    {result.difficulty_breakdown.map((item) => (
+                      <ProgressBar
+                        key={item.difficulty}
+                        value={item.correct}
+                        max={item.total || 1}
+                        label={DIFF_LABELS[item.difficulty] || item.difficulty}
+                        sublabel={`${item.correct}/${item.total}`}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="muted-text" style={{ marginTop: "0.75rem" }}>
+                    Répartition par difficulté non disponible pour cette
+                    tentative.
+                  </p>
+                )}
               </section>
             </div>
+
             <section className="panel-card" style={{ marginTop: "1.5rem" }}>
               <div className="panel-header">
-                <h2>📝 Correction détaillée des questions</h2>
+                <h2>Correction détaillée</h2>
                 <span className="muted-text">
-                  {result.corrections?.length || 0} question(s) corrigée(s)
+                  {result.corrections?.length || 0} question(s)
                 </span>
               </div>
 
@@ -279,72 +273,71 @@ export default function AttemptResultPage() {
                 </p>
               ) : (
                 <div className="correction-list">
-                  {result.corrections.map((item, idx) => {
-                    const isBlank = !item.selected_choice_label;
-                    return (
-                      <div key={item.question_id} className="correction-card">
-                        <div className="correction-card-head">
-                          <span className="quiz-badge">
-                            Question {idx + 1} ·{" "}
-                            {DIFF_LABELS[item.difficulty] || item.difficulty}
-                          </span>
-                          <span
-                            className={`status-pill ${
-                              item.is_correct ? "published" : "draft"
-                            }`}
-                          >
-                            {item.points_awarded > 0
-                              ? `+${item.points_awarded} pt`
-                              : `${item.points_awarded} pt`}
-                          </span>
-                        </div>
-
-                        <h3 className="correction-prompt">🔹 {item.prompt}</h3>
-
-                        <div className="correction-answers">
-                          <div className="correction-box correct">
-                            <span className="correction-label">
-                              {item.is_correct
-                                ? "✅ Bonne réponse (votre réponse)"
-                                : "✅ Bonne réponse"}
-                            </span>
-                            <strong>{item.correct_choice_label}</strong>
-                          </div>
-
-                          {!item.is_correct && (
-                            <div
-                              className={`correction-box ${
-                                isBlank ? "blank" : "wrong"
-                              }`}
-                            >
-                              <span className="correction-label">
-                                {isBlank
-                                  ? "⚪ Votre réponse"
-                                  : "❌ Votre réponse"}
-                              </span>
-                              <strong>
-                                {item.selected_choice_label ||
-                                  "Aucune réponse sélectionnée"}
-                              </strong>
-                            </div>
-                          )}
-                        </div>
-
-                        {item.explanation && (
-                          <div className="correction-explanation">
-                            <strong>💡 Explication :</strong>{" "}
-                            <span>{item.explanation}</span>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                  {result.corrections.map((item, idx) => (
+                    <ResultCard
+                      key={item.question_id}
+                      correction={item}
+                      index={idx}
+                    />
+                  ))}
                 </div>
               )}
             </section>
           </>
-        )}
-      </main>
-    </div>
+        )
+      )}
+    </>
+  );
+
+  if (isTeacher) {
+    return (
+      <div className="dashboard-layout">
+        <Sidebar defaultRole="teacher" />
+        <main className="dashboard-main">
+          <div className="dashboard-header">
+            <div>
+              <h1>Résultat de la tentative</h1>
+              <p className="subtitle">Détail corrigé côté serveur.</p>
+            </div>
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+              <Link to={backToResults} className="btn btn-outline">
+                <ArrowLeft size={15} aria-hidden="true" />
+                Retour
+              </Link>
+              {result?.quiz_id && (
+                <Link to={leaderboardLink} className="btn btn-primary">
+                  <Trophy size={15} aria-hidden="true" />
+                  Classement
+                </Link>
+              )}
+            </div>
+          </div>
+          {content}
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <StudentLayout
+      title="Résultats du quiz"
+      subtitle="Score final et correction détaillée confirmée par le serveur"
+      actions={
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          <Link to={backToResults} className="btn btn-outline btn-sm">
+            <ArrowLeft size={14} aria-hidden="true" />
+            Mes résultats
+          </Link>
+          {result?.quiz_id && (
+            <Link to={leaderboardLink} className="btn btn-primary btn-sm">
+              <Trophy size={14} aria-hidden="true" />
+              Classement
+            </Link>
+          )}
+        </div>
+      }
+    >
+      {content}
+    </StudentLayout>
   );
 }

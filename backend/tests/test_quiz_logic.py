@@ -1,7 +1,8 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -22,28 +23,37 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 
 @pytest.fixture(autouse=True)
 def setup_test_db():
+    previous_override = app.dependency_overrides.get(get_db)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
 
-
-def override_get_db():
-    db = TestingSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    if previous_override is not None:
+        app.dependency_overrides[get_db] = previous_override
+    else:
+        app.dependency_overrides.pop(get_db, None)
 
 
-app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
 
 
-# --- Tests unitaires métier pur (>= 5) ---
+# --- Tests unitaires métier pur ---
 
 
 def test_calculate_weighted_score():
+    # Fonctionne aussi bien avec points_wrong positif ou négatif (-0.5 déduit toujours 0.5)
     assert calculate_weighted_score(4, 1, 2.0, 0.5) == 7.5
+    assert calculate_weighted_score(4, 1, 2.0, -0.5) == 7.5
+    assert calculate_weighted_score(0, 2, 2.0, -0.5) == -1.0
     assert calculate_weighted_score(0, 2, 2.0, 0.5) == -1.0
 
 
@@ -57,12 +67,13 @@ def test_is_submission_on_time_respects_grace_margin():
 
 
 def test_select_random_questions_by_difficulty():
+    qid = uuid.uuid4()
     bank = [
-        Question(id=1, quiz_id=1, prompt="E1", difficulty=DifficultyLevel.EASY.value),
-        Question(id=2, quiz_id=1, prompt="E2", difficulty=DifficultyLevel.EASY.value),
-        Question(id=3, quiz_id=1, prompt="M1", difficulty=DifficultyLevel.MEDIUM.value),
-        Question(id=4, quiz_id=1, prompt="H1", difficulty=DifficultyLevel.HARD.value),
-        Question(id=5, quiz_id=1, prompt="H2", difficulty=DifficultyLevel.HARD.value),
+        Question(id=uuid.uuid4(), quiz_id=qid, question_text="E1", difficulty=DifficultyLevel.EASY.value),
+        Question(id=uuid.uuid4(), quiz_id=qid, question_text="E2", difficulty=DifficultyLevel.EASY.value),
+        Question(id=uuid.uuid4(), quiz_id=qid, question_text="M1", difficulty=DifficultyLevel.MEDIUM.value),
+        Question(id=uuid.uuid4(), quiz_id=qid, question_text="H1", difficulty=DifficultyLevel.HARD.value),
+        Question(id=uuid.uuid4(), quiz_id=qid, question_text="H2", difficulty=DifficultyLevel.HARD.value),
     ]
     selected = select_random_questions_by_difficulty(bank, 1, 1, 1)
     assert len(selected) == 3
@@ -99,7 +110,7 @@ def test_parse_dirty_json_cleans_and_reports_errors():
     assert questions[0].difficulty == DifficultyLevel.MEDIUM
 
 
-# --- Tests d'intégration API (>= 2) ---
+# --- Tests d'intégration API ---
 
 
 def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
@@ -109,7 +120,7 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
             "full_name": "Prof Test",
             "email": "prof@test.dz",
             "password": "password123",
-            "role": "TEACHER",
+            "role": "teacher",
         },
     )
     t_token = t_res.json()["access_token"]
@@ -124,7 +135,7 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
             "duration_minutes": 10,
             "network_grace_seconds": 15,
             "points_correct": 2.0,
-            "points_wrong": 0.5,
+            "points_wrong": -0.5,
             "easy_count": 1,
             "medium_count": 0,
             "hard_count": 0,
@@ -132,7 +143,6 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
                 {
                     "prompt": "Port HTTP ?",
                     "difficulty": "EASY",
-                    "explanation": "HTTP utilise par défaut le port TCP 80.",
                     "choices": [
                         {"label": "80", "is_correct": True},
                         {"label": "443", "is_correct": False},
@@ -143,6 +153,7 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
     )
     assert q_res.status_code == 201
     quiz_id = q_res.json()["id"]
+    assert q_res.json()["points_wrong"] == -0.5
 
     pub = client.patch(
         f"/api/quizzes/{quiz_id}/publish",
@@ -157,7 +168,7 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
             "full_name": "Etud Test",
             "email": "etud@test.dz",
             "password": "password123",
-            "role": "STUDENT",
+            "role": "student",
         },
     )
     s_headers = {"Authorization": f"Bearer {s_res.json()['access_token']}"}
@@ -166,7 +177,6 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
     assert start.status_code == 201
     start_data = start.json()
     assert "is_correct" not in str(start_data)
-    assert "explanation" not in str(start_data)
 
     question = start_data["questions"][0]
     choice_80 = next(c for c in question["choices"] if c["label"] == "80")
@@ -185,18 +195,16 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
     assert submit_data["score"] == 2.0
     assert submit_data["rank"] == 1
     assert submit_data["success_percentage"] == 100.0
+    assert submit_data["results_available"] is True
     assert len(submit_data["corrections"]) == 1
     assert submit_data["corrections"][0]["correct_choice_label"] == "80"
     assert submit_data["corrections"][0]["selected_choice_label"] == "80"
     assert submit_data["corrections"][0]["is_correct"] is True
-    assert (
-        submit_data["corrections"][0]["explanation"]
-        == "HTTP utilise par défaut le port TCP 80."
-    )
 
     lb = client.get(f"/api/quizzes/{quiz_id}/leaderboard", headers=s_headers)
     assert lb.status_code == 200
     assert lb.json()["entries"][0]["student_name"] == "Etud Test"
+    assert lb.json()["entries"][0]["percentage"] == 100.0
 
 
 def test_teacher_ownership_enforced():
@@ -206,7 +214,7 @@ def test_teacher_ownership_enforced():
             "full_name": "Prof 1",
             "email": "p1@test.dz",
             "password": "password123",
-            "role": "TEACHER",
+            "role": "teacher",
         },
     ).json()["access_token"]
     t2 = client.post(
@@ -215,7 +223,7 @@ def test_teacher_ownership_enforced():
             "full_name": "Prof 2",
             "email": "p2@test.dz",
             "password": "password123",
-            "role": "TEACHER",
+            "role": "teacher",
         },
     ).json()["access_token"]
 

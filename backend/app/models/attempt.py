@@ -1,43 +1,65 @@
+import uuid
 from datetime import datetime, timezone
 from enum import Enum
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import relationship
 
 from app.database import Base
 
 
 class AttemptStatus(str, Enum):
-    IN_PROGRESS = "IN_PROGRESS"
-    SUBMITTED = "SUBMITTED"
-    EXPIRED = "EXPIRED"
+    IN_PROGRESS = "in_progress"
+    SUBMITTED = "submitted"
+    EXPIRED = "expired"
 
 
 class Attempt(Base):
-    """Modèle représentant une tentative de passage de quiz par un étudiant."""
+    """Modèle aligné sur la table Supabase public.attempts (clés UUID)."""
 
     __tablename__ = "attempts"
 
-    id = Column(Integer, primary_key=True, index=True)
-    quiz_id = Column(
-        Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), nullable=False, index=True
+    id = Column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        index=True,
     )
     student_id = Column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=True),
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
     )
-    status = Column(String(20), nullable=False, default="IN_PROGRESS", index=True)
+    quiz_id = Column(
+        Uuid(as_uuid=True),
+        ForeignKey("quizzes.id"),
+        nullable=False,
+        index=True,
+    )
     started_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
-        nullable=False,
+        nullable=True,
     )
-    expires_at = Column(DateTime(timezone=True), nullable=False)
     submitted_at = Column(DateTime(timezone=True), nullable=True)
-    score = Column(Float, nullable=False, default=0.0)
-    max_score = Column(Float, nullable=False, default=0.0)
-    correct_count = Column(Integer, nullable=False, default=0)
-    wrong_count = Column(Integer, nullable=False, default=0)
-    blank_count = Column(Integer, nullable=False, default=0)
+    score = Column(Numeric(8, 2), nullable=True, default=0)
+    status = Column(String(20), nullable=True, default=AttemptStatus.IN_PROGRESS.value)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=True,
+    )
 
     quiz = relationship("Quiz", back_populates="attempts")
     student = relationship("User")
@@ -45,60 +67,85 @@ class Attempt(Base):
         "AttemptQuestion",
         back_populates="attempt",
         cascade="all, delete-orphan",
-        order_by="AttemptQuestion.display_order",
-    )
-    answers = relationship(
-        "AttemptAnswer", back_populates="attempt", cascade="all, delete-orphan"
+        order_by="AttemptQuestion.question_order",
     )
 
 
 class AttemptQuestion(Base):
-    """Conserve les questions tirées aléatoirement pendant toute la tentative."""
+    """Modèle aligné sur public.attempt_questions (questions tirées par tentative)."""
 
     __tablename__ = "attempt_questions"
+    __table_args__ = (
+        UniqueConstraint(
+            "attempt_id", "question_id", name="attempt_questions_attempt_id_question_id_key"
+        ),
+        UniqueConstraint(
+            "attempt_id",
+            "question_order",
+            name="attempt_questions_attempt_id_question_order_key",
+        ),
+    )
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        index=True,
+    )
     attempt_id = Column(
-        Integer,
+        Uuid(as_uuid=True),
         ForeignKey("attempts.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
     question_id = Column(
-        Integer,
-        ForeignKey("questions.id", ondelete="CASCADE"),
+        Uuid(as_uuid=True),
+        ForeignKey("questions.id"),
         nullable=False,
         index=True,
     )
-    display_order = Column(Integer, nullable=False)
+    question_order = Column(Integer, nullable=False)
 
     attempt = relationship("Attempt", back_populates="attempt_questions")
     question = relationship("Question")
+    answer = relationship(
+        "AttemptAnswer",
+        back_populates="attempt_question",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
 
 
 class AttemptAnswer(Base):
-    """Réponse enregistrée et corrigée côté serveur pour une question de la tentative."""
+    """Modèle aligné sur public.attempt_answers (référencé via attempt_question_id)."""
 
     __tablename__ = "attempt_answers"
 
-    id = Column(Integer, primary_key=True, index=True)
-    attempt_id = Column(
-        Integer,
-        ForeignKey("attempts.id", ondelete="CASCADE"),
-        nullable=False,
+    id = Column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
         index=True,
     )
-    question_id = Column(
-        Integer,
-        ForeignKey("questions.id", ondelete="CASCADE"),
+    attempt_question_id = Column(
+        Uuid(as_uuid=True),
+        ForeignKey("attempt_questions.id", ondelete="CASCADE"),
         nullable=False,
+        unique=True,
+    )
+    choice_id = Column(
+        Uuid(as_uuid=True),
+        ForeignKey("choices.id"),
+        nullable=True,
         index=True,
     )
-    selected_choice_id = Column(
-        Integer, ForeignKey("choices.id", ondelete="SET NULL"), nullable=True
+    is_correct = Column(Boolean, nullable=True)
+    points_earned = Column(Numeric(5, 2), nullable=True, default=0)
+    answered_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=True,
     )
-    is_correct = Column(Boolean, nullable=False, default=False)
-    points_awarded = Column(Float, nullable=False, default=0.0)
 
-    attempt = relationship("Attempt", back_populates="answers")
-    question = relationship("Question")
+    attempt_question = relationship("AttemptQuestion", back_populates="answer")
+    choice = relationship("Choice")

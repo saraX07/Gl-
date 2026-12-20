@@ -1,181 +1,239 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  PlayCircle,
+  TrendingUp,
+  Trophy,
+} from "lucide-react";
 import { useAuth } from "../AuthContext";
-import { getAvailableQuizzes, getMyAttempts } from "../api";
-import Sidebar from "../components/Sidebar";
-import { DEMO_ATTEMPTS_LIST, DEMO_QUIZZES } from "../demoData";
+import {
+  ErrorMessage,
+  LoadingSpinner,
+  QuizCard,
+  StatCard,
+  StudentLayout,
+} from "../components/student";
+import { getStudentDashboard } from "../services/studentApi";
+
+function formatShortDate(dateString) {
+  if (!dateString) return "";
+  try {
+    return new Intl.DateTimeFormat("fr-FR", {
+      day: "2-digit",
+      month: "short",
+    }).format(new Date(dateString));
+  } catch {
+    return "";
+  }
+}
 
 export default function StudentDashboardPage() {
-  const { user, isDemo } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
 
-  const [quizzes, setQuizzes] = useState([]);
-  const [attempts, setAttempts] = useState([]);
+  const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!user || isDemo) {
-      setQuizzes(DEMO_QUIZZES.filter((q) => q.is_published));
-      setAttempts(DEMO_ATTEMPTS_LIST);
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await getStudentDashboard();
+      setDashboard(data);
+    } catch (err) {
+      setError(
+        err.message || "Impossible de charger votre tableau de bord étudiant."
+      );
+    } finally {
       setLoading(false);
-      return;
     }
-    Promise.all([getAvailableQuizzes(), getMyAttempts()])
-      .then(([quizList, attemptList]) => {
-        setQuizzes(quizList);
-        setAttempts(attemptList);
-      })
-      .catch((err) => {
-        setError(err.message || "Impossible de charger votre espace.");
-      })
-      .finally(() => setLoading(false));
   }, []);
 
-  const bestAttempt = attempts.reduce(
-    (best, cur) => (!best || cur.score > best.score ? cur : best),
-    null
-  );
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const studentName = dashboard?.student_name || user?.full_name || "Étudiant";
+  const availableQuizzes = dashboard?.available_quizzes || [];
+  const recentAttempts = dashboard?.recent_attempts || [];
+  const totalAvailable =
+    dashboard?.total_available_quizzes ?? availableQuizzes.length;
+  const completedCount = dashboard?.completed_quizzes ?? 0;
+  const inProgressCount = dashboard?.in_progress_attempts ?? 0;
+  const averageScore =
+    dashboard?.average_score !== undefined && dashboard?.average_score !== null
+      ? `${Number(dashboard.average_score).toFixed(1)}%`
+      : "—";
 
   return (
-    <div className="dashboard-layout">
-      <Sidebar defaultRole="STUDENT" />
-
-      <main className="dashboard-main">
-        <section className="welcome-banner">
-          <div>
-            <h1>Bonjour, {user?.full_name || "Sara Benali"} ! 👋</h1>
-            <p>
-              Prêt(e) à relever un nouveau défi ? Vous avez {quizzes.length}{" "}
-              quiz disponible(s). 🔥
-            </p>
-          </div>
-          <Link to="/student/results" className="btn btn-outline">
-            ⭐ Voir mes résultats
-          </Link>
-        </section>
-
-        {error && <div className="alert alert-error">{error}</div>}
-
-        <div className="stats-grid">
-          <div className="stat-card">
-            <span className="stat-icon violet">🎯</span>
-            <div>
-              <div className="stat-value">{quizzes.length}</div>
-              <div className="stat-label">Quiz disponibles</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <span className="stat-icon pink">🧠</span>
-            <div>
-              <div className="stat-value">{attempts.length}</div>
-              <div className="stat-label">Quiz passés</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <span className="stat-icon amber">⭐</span>
-            <div>
-              <div className="stat-value">
-                {bestAttempt
-                  ? `${bestAttempt.score} / ${bestAttempt.max_score}`
-                  : "—"}
-              </div>
-              <div className="stat-label">Meilleur score</div>
-            </div>
-          </div>
+    <StudentLayout
+      title="Tableau de bord"
+      subtitle="Suivez vos quiz, vos performances et votre classement"
+    >
+      <section className="qa-welcome-banner">
+        <div>
+          <h2>Bonjour, {studentName}</h2>
+          <p>
+            Vous avez <strong>{totalAvailable}</strong> quiz publié(s),{" "}
+            <strong>{inProgressCount}</strong> en cours et{" "}
+            <strong>{completedCount}</strong> évaluation(s) terminée(s).
+          </p>
         </div>
 
-        {loading ? (
-          <div className="empty-state-card">Chargement de vos quiz...</div>
-        ) : (
-          <div className="student-grid">
-            <section className="panel-card">
-              <div className="panel-header">
-                <h2>🎯 Quiz disponibles</h2>
-                <span className="muted-text">{quizzes.length} à passer</span>
-              </div>
+        <div className="qa-banner-actions">
+          <Link to="/student/quizzes" className="btn btn-primary">
+            <BookOpen size={16} aria-hidden="true" />
+            Explorer les quiz
+          </Link>
+          <Link to="/student/leaderboard" className="btn btn-outline">
+            <Trophy size={16} aria-hidden="true" />
+            Classement
+          </Link>
+        </div>
+      </section>
 
-              {quizzes.length === 0 ? (
-                <p className="muted-text">
-                  Aucun quiz publié pour le moment.
-                </p>
-              ) : (
-                <div className="quiz-cards-grid">
-                  {quizzes.map((quiz) => (
-                    <div key={quiz.id} className="quiz-card">
-                      <div className="quiz-card-top">
-                        <span className="quiz-badge">
-                          +{quiz.points_correct} / -{quiz.points_wrong}
-                        </span>
-                      </div>
-                      <h3>{quiz.title}</h3>
-                      {quiz.description && (
-                        <p className="quiz-card-desc">{quiz.description}</p>
-                      )}
-                      <div className="quiz-card-meta">
-                        🧠 {quiz.drawn_questions_count} questions · ⏱️{" "}
-                        {quiz.duration_minutes} min
-                      </div>
-                      <div className="quiz-card-actions">
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-full"
-                          onClick={() =>
-                            navigate(`/student/quizzes/${quiz.id}/take`)
-                          }
-                        >
-                          Commencer 🚀
-                        </button>
-                        <Link
-                          to={`/quizzes/${quiz.id}/leaderboard`}
-                          className="btn btn-outline btn-sm btn-full"
-                        >
-                          🏆 Classement
-                        </Link>
-                      </div>
+      <ErrorMessage
+        title="Chargement impossible"
+        message={error}
+        onRetry={loadDashboard}
+      />
+
+      {loading ? (
+        <div className="panel-card">
+          <LoadingSpinner label="Chargement de votre espace étudiant..." />
+        </div>
+      ) : (
+        dashboard && (
+          <>
+            <div className="qa-stats-grid">
+              <StatCard
+                icon={<BookOpen size={22} />}
+                label="Quiz disponibles"
+                value={totalAvailable}
+                hint="Quiz publiés accessibles"
+                tone="violet"
+              />
+              <StatCard
+                icon={<PlayCircle size={22} />}
+                label="Tentatives en cours"
+                value={inProgressCount}
+                hint="Prêtes à reprendre"
+                tone="amber"
+              />
+              <StatCard
+                icon={<CheckCircle2 size={22} />}
+                label="Quiz terminés"
+                value={completedCount}
+                hint="Tentatives soumises"
+                tone="pink"
+              />
+              <StatCard
+                icon={<TrendingUp size={22} />}
+                label="Score moyen"
+                value={averageScore}
+                hint="Sur vos évaluations corrigées"
+                tone="green"
+              />
+            </div>
+
+            <div className="qa-dashboard-grid">
+              <section className="panel-card">
+                <div className="panel-header">
+                  <div className="qa-panel-title-group">
+                    <Clock size={18} aria-hidden="true" />
+                    <h2>Quiz disponibles</h2>
+                  </div>
+                  <Link to="/student/quizzes" className="purple-link">
+                    Tout voir
+                  </Link>
+                </div>
+
+                {availableQuizzes.length === 0 ? (
+                  <div className="qa-empty-inline">
+                    <p>Aucun quiz publié pour le moment. Revenez bientôt.</p>
+                  </div>
+                ) : (
+                  <div className="qa-quiz-grid">
+                    {availableQuizzes.slice(0, 4).map((quiz) => (
+                      <QuizCard key={quiz.id} quiz={quiz} />
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <div>
+                <section className="panel-card">
+                  <div className="panel-header">
+                    <div className="qa-panel-title-group">
+                      <Award size={18} aria-hidden="true" />
+                      <h2>Tentatives récentes</h2>
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="panel-card">
-              <div className="panel-header">
-                <h2>📊 Derniers résultats</h2>
-                <Link to="/student/results" className="purple-link">
-                  Tout voir
-                </Link>
-              </div>
-
-              {attempts.length === 0 ? (
-                <p className="muted-text">
-                  Vous n&apos;avez pas encore soumis de quiz.
-                </p>
-              ) : (
-                <div className="recent-results-list">
-                  {attempts.slice(0, 5).map((a) => (
-                    <Link
-                      key={a.attempt_id}
-                      to={`/student/attempts/${a.attempt_id}/result`}
-                      className="recent-result-row"
-                    >
-                      <div>
-                        <strong>{a.quiz_title}</strong>
-                        <div className="muted-text">
-                          {a.rank ? `${a.rank}e sur ${a.total_participants}` : ""}
-                        </div>
-                      </div>
-                      <strong className="purple-text">
-                        {a.score} / {a.max_score}
-                      </strong>
+                    <Link to="/student/results" className="purple-link">
+                      Historique
                     </Link>
-                  ))}
+                  </div>
+
+                  {recentAttempts.length === 0 ? (
+                    <div className="qa-empty-inline">
+                      <p>Vous n&apos;avez pas encore soumis de quiz.</p>
+                    </div>
+                  ) : (
+                    <div className="recent-results-list">
+                      {recentAttempts.slice(0, 5).map((attempt) => (
+                        <Link
+                          key={attempt.attempt_id}
+                          to={`/student/attempts/${attempt.attempt_id}/result`}
+                          className="qa-attempt-row"
+                        >
+                          <div>
+                            <strong>{attempt.quiz_title}</strong>
+                            <div className="muted-text">
+                              {attempt.rank
+                                ? `${attempt.rank}e / ${attempt.total_participants}`
+                                : "Corrigé"}
+                              {attempt.submitted_at
+                                ? ` · ${formatShortDate(attempt.submitted_at)}`
+                                : ""}
+                            </div>
+                          </div>
+                          <div className="qa-attempt-score-col">
+                            <strong>
+                              {attempt.score} / {attempt.max_score}
+                            </strong>
+                            {attempt.percentage !== undefined && (
+                              <span>{attempt.percentage}%</span>
+                            )}
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <div className="qa-quick-leaderboard-card">
+                  <div>
+                    <h3>Accès rapide au classement</h3>
+                    <p>Comparez votre progression avec les autres étudiants.</p>
+                  </div>
+                  <Link
+                    to="/student/leaderboard"
+                    className="btn btn-primary btn-sm"
+                  >
+                    <Trophy size={14} aria-hidden="true" />
+                    Voir
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
                 </div>
-              )}
-            </section>
-          </div>
-        )}
-      </main>
-    </div>
+              </div>
+            </div>
+          </>
+        )
+      )}
+    </StudentLayout>
   );
 }

@@ -2,9 +2,10 @@ import csv
 import html
 import io
 import json
+from uuid import UUID
 
-from fastapi import HTTPException, status
 import httpx
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.question import Choice, DifficultyLevel, Question
@@ -287,8 +288,8 @@ def parse_dirty_json(content: str) -> tuple[list[QuestionIn], ImportReportOut]:
 
 def import_questions_to_quiz(
     db: Session,
-    quiz_id: int,
-    teacher_id: int,
+    quiz_id: UUID,
+    teacher_id: UUID,
     filename: str,
     raw_bytes: bytes,
 ) -> ImportReportOut:
@@ -310,11 +311,16 @@ def import_questions_to_quiz(
             detail="Format non supporté. Envoyez un fichier .csv ou .json.",
         )
 
+    points = float(quiz.points_correct or 2.0)
     for q_in in questions_in:
-        question = Question(prompt=q_in.prompt, difficulty=q_in.difficulty.value)
+        question = Question(
+            question_text=q_in.prompt,
+            difficulty=q_in.difficulty.value,
+            points=points,
+        )
         for c_in in q_in.choices:
             question.choices.append(
-                Choice(label=c_in.label, is_correct=c_in.is_correct)
+                Choice(choice_text=c_in.label, is_correct=c_in.is_correct)
             )
         quiz.questions.append(question)
 
@@ -326,8 +332,8 @@ def import_questions_to_quiz(
 
 def import_from_opentdb(
     db: Session,
-    quiz_id: int,
-    teacher_id: int,
+    quiz_id: UUID,
+    teacher_id: UUID,
     amount: int = 5,
     difficulty: str | None = None,
 ) -> ImportReportOut:
@@ -358,6 +364,7 @@ def import_from_opentdb(
             total_rows=0, imported_count=0, rejected_count=0, errors=[]
         )
 
+    points = float(quiz.points_correct or 2.0)
     imported = 0
     for item in results:
         prompt = html.unescape(item.get("question", "")).strip()
@@ -369,10 +376,14 @@ def import_from_opentdb(
         if not prompt or not correct or not incorrects:
             continue
 
-        question = Question(prompt=prompt, difficulty=diff.value)
-        question.choices.append(Choice(label=correct, is_correct=True))
+        question = Question(
+            question_text=prompt,
+            difficulty=diff.value,
+            points=points,
+        )
+        question.choices.append(Choice(choice_text=correct, is_correct=True))
         for inc in incorrects:
-            question.choices.append(Choice(label=inc, is_correct=False))
+            question.choices.append(Choice(choice_text=inc, is_correct=False))
         quiz.questions.append(question)
         imported += 1
 

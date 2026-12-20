@@ -1,268 +1,425 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useAuth } from "../AuthContext";
-import { startQuizAttempt, submitQuizAttempt } from "../api";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ShieldCheck,
+} from "lucide-react";
 import { BrandCapIcon } from "../components/Illustrations";
-import { DEMO_ATTEMPT_START } from "../demoData";
+import {
+  ConfirmationModal,
+  ErrorMessage,
+  LoadingSpinner,
+  ProgressBar,
+  QuestionCard,
+  QuestionNavigation,
+  QuizTimer,
+} from "../components/student";
+import {
+  getAttempt,
+  saveAttemptAnswer,
+  startQuizAttempt,
+  submitAttempt,
+} from "../services/studentApi";
 
-const LETTERS = ["A", "B", "C", "D", "E", "F"];
-
-function formatSeconds(totalSeconds) {
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = totalSeconds % 60;
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+function mapSavedAnswers(savedAnswers) {
+  const map = {};
+  if (Array.isArray(savedAnswers)) {
+    savedAnswers.forEach((item) => {
+      if (
+        item &&
+        item.question_id !== undefined &&
+        item.question_id !== null &&
+        item.selected_choice_id !== null &&
+        item.selected_choice_id !== undefined
+      ) {
+        map[String(item.question_id)] = String(item.selected_choice_id);
+      }
+    });
+  }
+  return map;
 }
 
 export default function TakeQuizPage() {
-  const { quizId } = useParams();
+  const { attemptId, quizId } = useParams();
   const navigate = useNavigate();
-  const { user, isDemo } = useAuth();
 
   const [attempt, setAttempt] = useState(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
-  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [saveStates, setSaveStates] = useState({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [isWarningTime, setIsWarningTime] = useState(false);
+  const [isExpired, setIsExpired] = useState(false);
   const [error, setError] = useState("");
+  const [fatalStatus, setFatalStatus] = useState(null);
 
-  const hasAutoSubmitted = useRef(false);
+  const answersRef = useRef(answers);
+  const submittingRef = useRef(false);
+  const hasAutoSubmittedRef = useRef(false);
 
   useEffect(() => {
-    if (!user || isDemo) {
-      setAttempt(DEMO_ATTEMPT_START);
-      setRemainingSeconds(DEMO_ATTEMPT_START.remaining_seconds);
-      setLoading(false);
-      return;
-    }
-    startQuizAttempt(quizId)
-      .then((data) => {
-        setAttempt(data);
-        setRemainingSeconds(data.remaining_seconds);
-      })
-      .catch((err) => {
-        setError(err.message || "Impossible de démarrer ce quiz.");
-      })
-      .finally(() => setLoading(false));
-  }, [quizId]);
+    answersRef.current = answers;
+  }, [answers]);
 
-  async function handleSubmit() {
-    if (!attempt || submitting) return;
-    setSubmitting(true);
+  // Toujours recharger depuis le backend pour restaurer les réponses et remaining_seconds serveur
+  const loadAttempt = useCallback(async () => {
+    setLoading(true);
     setError("");
-
-    if (!user || isDemo) {
-      navigate("/student/attempts/1/result", { replace: true });
-      return;
-    }
-
-    const payload = attempt.questions.map((q) => ({
-      question_id: q.id,
-      selected_choice_id: answers[q.id] ?? null,
-    }));
+    setFatalStatus(null);
+    hasAutoSubmittedRef.current = false;
 
     try {
-      const result = await submitQuizAttempt(attempt.attempt_id, payload);
-      navigate(`/student/attempts/${result.attempt_id}/result`, {
-        replace: true,
-      });
+      if (!attemptId && quizId) {
+        const started = await startQuizAttempt(quizId);
+        navigate(`/student/attempts/${started.attempt_id}`, { replace: true });
+        return;
+      }
+
+      const data = await getAttempt(attemptId);
+      const status = (data.status || "").toLowerCase();
+
+      if (status === "submitted") {
+        navigate(`/student/attempts/${data.attempt_id}/result`, {
+          replace: true,
+        });
+        return;
+      }
+
+      if (status === "expired") {
+        setIsExpired(true);
+        setAttempt(data);
+        setAnswers(mapSavedAnswers(data.saved_answers));
+        setError(
+          "Cette tentative a expiré. Les réponses ne peuvent plus être modifiées."
+        );
+        return;
+      }
+
+      setAttempt(data);
+      setAnswers(mapSavedAnswers(data.saved_answers));
+      setIsExpired((data.remaining_seconds ?? 0) <= 0);
+      setIsWarningTime(
+        (data.remaining_seconds ?? 0) > 0 && (data.remaining_seconds ?? 0) <= 60
+      );
+      setCurrentIndex(0);
     } catch (err) {
-      setError(err.message || "Erreur lors de la soumission.");
-      setSubmitting(false);
+      setFatalStatus(err.status || null);
+      setError(
+        err.status === 403
+          ? "Vous n'êtes pas autorisé(e) à accéder à cette tentative."
+          : err.message || "Impossible de charger cette tentative."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [attemptId, quizId, navigate]);
+
+  useEffect(() => {
+    loadAttempt();
+  }, [loadAttempt]);
+
+  const handleTimerTick = useCallback((remainingSec) => {
+    setIsWarningTime(remainingSec > 0 && remainingSec <= 60);
+  }, []);
+
+  async function handleSelectChoice(questionId, choiceId) {
+    if (!attempt || submittingRef.current || isExpired) return;
+
+    const qKey = String(questionId);
+    const cVal = String(choiceId);
+
+    setAnswers((prev) => ({ ...prev, [qKey]: cVal }));
+    setSaveStates((prev) => ({ ...prev, [qKey]: "saving" }));
+    setError("");
+
+    try {
+      await saveAttemptAnswer(attempt.attempt_id, {
+        question_id: qKey,
+        selected_choice_id: cVal,
+      });
+      setSaveStates((prev) => ({ ...prev, [qKey]: "saved" }));
+    } catch (err) {
+      setSaveStates((prev) => ({ ...prev, [qKey]: "error" }));
+      if (err.status === 409) {
+        setIsExpired(true);
+      }
+      setError(
+        err.message ||
+          "La réponse n'a pas pu être enregistrée sur le serveur. Vérifiez votre connexion."
+      );
     }
   }
 
-  useEffect(() => {
-    if (!attempt) return;
+  const handleSubmit = useCallback(
+    async ({ isAuto = false } = {}) => {
+      if (!attempt || submittingRef.current) return;
+      submittingRef.current = true;
+      setSubmitting(true);
+      setShowConfirmModal(false);
+      setError("");
 
-    const interval = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          if (!hasAutoSubmitted.current) {
-            hasAutoSubmitted.current = true;
-            handleSubmit();
-          }
-          return 0;
+      const payload = (attempt.questions || []).map((q) => ({
+        question_id: q.id,
+        selected_choice_id: answersRef.current[String(q.id)] ?? null,
+      }));
+
+      try {
+        const submitted = await submitAttempt(attempt.attempt_id, payload);
+        navigate(
+          `/student/attempts/${submitted.attempt_id || attempt.attempt_id}/result`,
+          { replace: true }
+        );
+      } catch (err) {
+        submittingRef.current = false;
+        setSubmitting(false);
+        if (err.status === 409) {
+          setIsExpired(true);
         }
-        return prev - 1;
-      });
-    }, 1000);
+        // En mode auto-soumission expirée, on ne relance pas en boucle
+        if (!isAuto) {
+          hasAutoSubmittedRef.current = false;
+        }
+        setError(
+          err.message || "Erreur lors de la soumission de votre tentative."
+        );
+      }
+    },
+    [attempt, navigate]
+  );
 
-    return () => clearInterval(interval);
-  }, [attempt, answers]);
+  const handleTimerExpire = useCallback(() => {
+    setIsExpired(true);
+    setIsWarningTime(false);
+    if (hasAutoSubmittedRef.current || submittingRef.current) return;
+    hasAutoSubmittedRef.current = true;
+    handleSubmit({ isAuto: true });
+  }, [handleSubmit]);
 
   if (loading) {
     return (
-      <div className="loading-screen">
-        <p>Préparation de votre tentative chronométrée...</p>
-      </div>
-    );
-  }
-
-  if (error && !attempt) {
-    return (
-      <div className="take-quiz-shell">
-        <div className="alert alert-error">{error}</div>
-        <button
-          type="button"
-          className="btn btn-outline"
-          onClick={() => navigate("/student")}
-        >
-          Retour au tableau de bord
-        </button>
-      </div>
-    );
-  }
-
-  const questions = attempt.questions;
-  const currentQuestion = questions[currentIndex];
-  const answeredCount = Object.keys(answers).length;
-  const isWarning = remainingSeconds > 0 && remainingSeconds <= 60;
-  const progressPercent = Math.round(
-    (answeredCount / Math.max(1, questions.length)) * 100
-  );
-
-  return (
-    <div className="take-quiz-shell">
-      <header className="take-quiz-header">
-        <div className="take-quiz-brand">
-          <Link to="/student" className="btn btn-outline btn-sm">
-            ← Retour
-          </Link>
-          <span className="brand-badge-icon">
-            <BrandCapIcon />
-          </span>
-          <div>
-            <strong>{attempt.quiz_title}</strong>
-            <div className="muted-text">
-              Question {currentIndex + 1} sur {questions.length}
-            </div>
+      <div className="qa-exam-shell">
+        <div className="qa-exam-container">
+          <div className="panel-card">
+            <LoadingSpinner label="Chargement de votre tentative chronométrée..." />
           </div>
         </div>
+      </div>
+    );
+  }
 
-        <div className={`timer-pill ${isWarning ? "warning" : ""}`}>
-          ⏱️ {formatSeconds(remainingSeconds)}
-        </div>
-      </header>
-
-      {isWarning && (
-        <div className="alert alert-error">
-          <strong>Il reste moins d&apos;une minute.</strong> Vos réponses seront
-          soumises automatiquement à la fin du temps imparti.
-        </div>
-      )}
-
-      {error && <div className="alert alert-error">{error}</div>}
-
-      <div className="progress-section">
-        <div className="progress-labels">
-          <span>Progression</span>
-          <span>
-            {answeredCount} réponse(s) sur {questions.length}
-          </span>
-        </div>
-        <div className="preview-bar">
-          <div
-            className="preview-bar-fill"
-            style={{ width: `${progressPercent}%` }}
+  if (!attempt || (isExpired && (!attempt.questions || attempt.questions.length === 0))) {
+    return (
+      <div className="qa-exam-shell">
+        <div className="qa-exam-container">
+          <ErrorMessage
+            title={
+              fatalStatus === 403
+                ? "Accès refusé"
+                : isExpired
+                ? "Tentative expirée"
+                : "Tentative indisponible"
+            }
+            message={error || "Impossible de récupérer cette tentative."}
+            onRetry={!isExpired && fatalStatus !== 403 ? loadAttempt : undefined}
           />
+          <div>
+            <Link to="/student/dashboard" className="btn btn-outline">
+              <ArrowLeft size={16} aria-hidden="true" />
+              Retour au tableau de bord
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const questions = attempt.questions || [];
+  const currentQuestion = questions[currentIndex];
+  const answeredCount = questions.reduce(
+    (acc, q) =>
+      answers[String(q.id)] !== undefined && answers[String(q.id)] !== null
+        ? acc + 1
+        : acc,
+    0
+  );
+  const unansweredCount = Math.max(0, questions.length - answeredCount);
+  const isLocked = submitting || isExpired;
+
+  return (
+    <div className="qa-exam-shell">
+      <div className="qa-exam-container">
+        <header className="qa-exam-header">
+          <div className="qa-exam-brand">
+            <span className="brand-badge-icon">
+              <BrandCapIcon />
+            </span>
+            <div>
+              <h1>{attempt.quiz_title}</h1>
+              <p>
+                Question {currentIndex + 1} sur {questions.length} ·{" "}
+                {answeredCount} réponse(s) enregistrée(s)
+              </p>
+            </div>
+          </div>
+
+          <QuizTimer
+            expiresAt={attempt.expires_at}
+            initialRemainingSeconds={attempt.remaining_seconds}
+            onTick={handleTimerTick}
+            onExpire={handleTimerExpire}
+          />
+        </header>
+
+        {isWarningTime && !isExpired && (
+          <div className="qa-error-box" role="alert">
+            <div className="qa-error-content">
+              <AlertTriangle
+                size={20}
+                className="qa-error-icon"
+                aria-hidden="true"
+              />
+              <div>
+                <strong>Dernière minute !</strong>
+                <p>
+                  Votre tentative sera soumise automatiquement lorsque le
+                  chronomètre serveur atteindra 00:00.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <ErrorMessage title="Attention" message={error} />
+
+        <div className="panel-card" style={{ padding: "1.1rem 1.35rem" }}>
+          <ProgressBar
+            value={answeredCount}
+            max={questions.length}
+            label="Progression de la tentative"
+            sublabel={`${answeredCount} sur ${questions.length} question(s) répondue(s)`}
+          />
+        </div>
+
+        <div className="qa-exam-layout">
+          <div className="qa-exam-main-col">
+            <QuestionCard
+              question={currentQuestion}
+              questionNumber={currentIndex + 1}
+              totalQuestions={questions.length}
+              selectedChoiceId={
+                currentQuestion
+                  ? answers[String(currentQuestion.id)]
+                  : undefined
+              }
+              onSelectChoice={handleSelectChoice}
+              disabled={isLocked}
+              saveState={
+                currentQuestion
+                  ? saveStates[String(currentQuestion.id)]
+                  : null
+              }
+            />
+
+            <div className="qa-exam-controls">
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={currentIndex === 0 || submitting}
+                onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                Question précédente
+              </button>
+
+              {currentIndex < questions.length - 1 ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={submitting}
+                  onClick={() =>
+                    setCurrentIndex((i) =>
+                      Math.min(questions.length - 1, i + 1)
+                    )
+                  }
+                >
+                  Question suivante
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={submitting}
+                  onClick={() => setShowConfirmModal(true)}
+                >
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  Soumettre le quiz
+                </button>
+              )}
+            </div>
+          </div>
+
+          <aside className="qa-exam-side-col">
+            <QuestionNavigation
+              questions={questions}
+              currentIndex={currentIndex}
+              answers={answers}
+              onJump={setCurrentIndex}
+            />
+
+            <button
+              type="button"
+              className="btn btn-primary btn-full"
+              disabled={submitting}
+              onClick={() => setShowConfirmModal(true)}
+            >
+              <CheckCircle2 size={16} aria-hidden="true" />
+              {submitting ? "Soumission en cours..." : "Soumettre le quiz"}
+            </button>
+
+            <div className="qa-security-note">
+              <ShieldCheck size={16} aria-hidden="true" />
+              <span>
+                Le délai et la correction sont gérés exclusivement par le
+                serveur. Aucune bonne réponse n&apos;est affichée pendant le quiz.
+              </span>
+            </div>
+          </aside>
         </div>
       </div>
 
-      <section className="panel-card question-stage">
-        <div className="question-stage-meta">
-          <span className="purple-text" style={{ fontWeight: 600 }}>
-            Question {currentIndex + 1} / {questions.length}
+      <ConfirmationModal
+        isOpen={showConfirmModal}
+        title="Confirmer la soumission"
+        description="Une fois votre tentative soumise, vous ne pourrez plus modifier vos réponses."
+        confirmLabel="Oui, soumettre maintenant"
+        cancelLabel="Continuer le quiz"
+        loading={submitting}
+        onCancel={() => setShowConfirmModal(false)}
+        onConfirm={() => handleSubmit({ isAuto: false })}
+      >
+        <div className="qa-modal-summary-box">
+          <span>
+            Questions répondues : <strong>{answeredCount}</strong> /{" "}
+            {questions.length}
           </span>
-          <span className="muted-text">Une seule réponse possible</span>
+          <span>
+            Questions sans réponse :{" "}
+            <strong
+              style={{
+                color: unansweredCount > 0 ? "var(--danger)" : "var(--success)",
+              }}
+            >
+              {unansweredCount}
+            </strong>
+          </span>
         </div>
-
-        <h2 className="question-stage-prompt">🧠 {currentQuestion.prompt}</h2>
-
-        <div className="choices-stage">
-          {currentQuestion.choices.map((choice, idx) => {
-            const isSelected = answers[currentQuestion.id] === choice.id;
-            return (
-              <button
-                key={choice.id}
-                type="button"
-                className={`choice-stage-btn ${isSelected ? "selected" : ""}`}
-                onClick={() =>
-                  setAnswers((prev) => ({
-                    ...prev,
-                    [currentQuestion.id]: choice.id,
-                  }))
-                }
-              >
-                <span className="choice-circle">{LETTERS[idx] || idx + 1}</span>
-                <span>{choice.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="stage-nav-buttons">
-          <button
-            type="button"
-            className="btn btn-outline"
-            disabled={currentIndex === 0}
-            onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-          >
-            &lt; Question précédente
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={currentIndex === questions.length - 1}
-            onClick={() =>
-              setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))
-            }
-          >
-            Question suivante &gt;
-          </button>
-        </div>
-      </section>
-
-      <section className="panel-card palette-section">
-        <div className="muted-text" style={{ marginBottom: "0.75rem" }}>
-          Aller à une question
-        </div>
-        <div className="palette-grid">
-          {questions.map((q, idx) => {
-            const isCurrent = idx === currentIndex;
-            const isAnswered = answers[q.id] !== undefined;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                className={`palette-btn ${isCurrent ? "current" : ""} ${
-                  !isCurrent && isAnswered ? "answered" : ""
-                }`}
-                onClick={() => setCurrentIndex(idx)}
-              >
-                {idx + 1}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <footer className="take-quiz-footer">
-        <p className="muted-text">
-          Le temps et la correction sont gérés par le serveur. Les bonnes
-          réponses ne sont jamais affichées pendant le quiz.
-        </p>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={submitting}
-          onClick={handleSubmit}
-        >
-          {submitting ? "Correction en cours..." : "✓ Terminer le quiz"}
-        </button>
-      </footer>
+      </ConfirmationModal>
     </div>
   );
 }

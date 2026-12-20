@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -49,7 +51,7 @@ def get_available_quizzes(
 
 @router.get("/teacher/{quiz_id}", response_model=QuizTeacherDetailOut)
 def get_my_quiz_detail(
-    quiz_id: int,
+    quiz_id: UUID,
     current_user: User = Depends(require_role(UserRole.TEACHER.value)),
     db: Session = Depends(get_db),
 ):
@@ -73,7 +75,7 @@ def create_new_quiz(
 
 @router.put("/{quiz_id}", response_model=QuizTeacherDetailOut)
 def edit_quiz(
-    quiz_id: int,
+    quiz_id: UUID,
     payload: QuizIn,
     current_user: User = Depends(require_role(UserRole.TEACHER.value)),
     db: Session = Depends(get_db),
@@ -84,7 +86,7 @@ def edit_quiz(
 
 @router.delete("/{quiz_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_quiz(
-    quiz_id: int,
+    quiz_id: UUID,
     current_user: User = Depends(require_role(UserRole.TEACHER.value)),
     db: Session = Depends(get_db),
 ):
@@ -94,7 +96,7 @@ def remove_quiz(
 
 @router.patch("/{quiz_id}/publish", response_model=QuizSummaryOut)
 def toggle_publish(
-    quiz_id: int,
+    quiz_id: UUID,
     payload: PublishPayload,
     current_user: User = Depends(require_role(UserRole.TEACHER.value)),
     db: Session = Depends(get_db),
@@ -105,7 +107,7 @@ def toggle_publish(
 
 @router.post("/{quiz_id}/import", response_model=ImportReportOut)
 async def import_quiz_questions(
-    quiz_id: int,
+    quiz_id: UUID,
     file: UploadFile = File(...),
     current_user: User = Depends(require_role(UserRole.TEACHER.value)),
     db: Session = Depends(get_db),
@@ -119,7 +121,7 @@ async def import_quiz_questions(
 
 @router.post("/{quiz_id}/import-opentdb", response_model=ImportReportOut)
 def import_quiz_opentdb(
-    quiz_id: int,
+    quiz_id: UUID,
     amount: int = Query(default=5, ge=1, le=20),
     difficulty: str | None = Query(default=None),
     current_user: User = Depends(require_role(UserRole.TEACHER.value)),

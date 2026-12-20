@@ -1,7 +1,17 @@
+import uuid
 from datetime import datetime, timezone
 from enum import Enum
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -14,21 +24,29 @@ class DifficultyLevel(str, Enum):
 
 
 class Question(Base):
-    """Modèle représentant une question QCM d'un quiz."""
+    """Modèle aligné sur la table Supabase public.questions (clés UUID)."""
 
     __tablename__ = "questions"
 
-    id = Column(Integer, primary_key=True, index=True)
-    quiz_id = Column(
-        Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), nullable=False, index=True
+    id = Column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        index=True,
     )
-    prompt = Column(Text, nullable=False)
-    difficulty = Column(String(20), nullable=False, default="MEDIUM", index=True)
-    explanation = Column(Text, nullable=True)
+    quiz_id = Column(
+        Uuid(as_uuid=True),
+        ForeignKey("quizzes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    question_text = Column(Text, nullable=False)
+    difficulty = Column(String(20), nullable=False, default="MEDIUM")
+    points = Column(Numeric(5, 2), nullable=True, default=2)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
-        nullable=False,
+        nullable=True,
     )
 
     quiz = relationship("Quiz", back_populates="questions")
@@ -38,18 +56,23 @@ class Question(Base):
 
 
 class Choice(Base):
-    """Modèle représentant une proposition de réponse pour une question QCM."""
+    """Modèle aligné sur la table Supabase public.choices (clés UUID)."""
 
     __tablename__ = "choices"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        index=True,
+    )
     question_id = Column(
-        Integer,
+        Uuid(as_uuid=True),
         ForeignKey("questions.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
-    label = Column(Text, nullable=False)
-    is_correct = Column(Boolean, nullable=False, default=False)
+    choice_text = Column(Text, nullable=False)
+    is_correct = Column(Boolean, nullable=True, default=False)
 
     question = relationship("Question", back_populates="choices")

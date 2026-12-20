@@ -1,86 +1,127 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../AuthContext";
-import { getMyAttempts } from "../api";
-import Sidebar from "../components/Sidebar";
-import { DEMO_ATTEMPTS_LIST } from "../demoData";
+import { Award, ArrowRight, Trophy } from "lucide-react";
+import {
+  ErrorMessage,
+  LoadingSpinner,
+  StudentLayout,
+} from "../components/student";
+import { getStudentAttempts } from "../services/studentApi";
+
+function formatDate(dateString) {
+  if (!dateString) return "—";
+  try {
+    return new Intl.DateTimeFormat("fr-FR", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(dateString));
+  } catch {
+    return "—";
+  }
+}
 
 export default function StudentResultsPage() {
-  const { user, isDemo } = useAuth();
   const [attempts, setAttempts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!user || isDemo) {
-      setAttempts(DEMO_ATTEMPTS_LIST);
+  const loadAttempts = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const list = await getStudentAttempts();
+      setAttempts(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setError(err.message || "Impossible de charger vos résultats.");
+    } finally {
       setLoading(false);
-      return;
     }
-    getMyAttempts()
-      .then(setAttempts)
-      .catch((err) => setError(err.message || "Erreur de chargement."))
-      .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    loadAttempts();
+  }, [loadAttempts]);
+
   return (
-    <div className="dashboard-layout">
-      <Sidebar />
+    <StudentLayout
+      title="Mes résultats"
+      subtitle="Historique de vos tentatives soumises et corrigées par le serveur"
+    >
+      <ErrorMessage
+        title="Chargement impossible"
+        message={error}
+        onRetry={loadAttempts}
+      />
 
-      <main className="dashboard-main">
-        <div className="dashboard-header">
-          <div>
-            <h1>⭐ Mes résultats</h1>
-            <p className="subtitle">
-              Historique de vos évaluations corrigées automatiquement.
-            </p>
-          </div>
-          <Link to="/student" className="btn btn-outline">
-            Retour au tableau de bord
-          </Link>
+      {loading ? (
+        <div className="panel-card">
+          <LoadingSpinner label="Chargement de votre historique..." />
         </div>
-
-        {error && <div className="alert alert-error">{error}</div>}
-
-        {loading ? (
-          <div className="empty-state-card">Chargement de vos résultats...</div>
-        ) : attempts.length === 0 ? (
-          <div className="empty-state-card">
-            <h2>Aucun résultat enregistré</h2>
-            <p>Passez votre premier quiz depuis votre tableau de bord.</p>
+      ) : attempts.length === 0 ? (
+        <div className="empty-state-card">
+          <Award
+            size={36}
+            style={{ color: "var(--violet)", marginBottom: "0.75rem" }}
+            aria-hidden="true"
+          />
+          <h2>Aucun résultat enregistré</h2>
+          <p>Passez votre premier quiz pour consulter vos résultats ici.</p>
+          <div style={{ marginTop: "1.25rem" }}>
+            <Link to="/student/quizzes" className="btn btn-primary">
+              Voir les quiz disponibles
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </div>
-        ) : (
-          <section className="panel-card">
-            <div className="quiz-list">
-              {attempts.map((a) => (
-                <div key={a.attempt_id} className="quiz-row">
-                  <div>
-                    <div className="quiz-row-title">{a.quiz_title}</div>
-                    <div className="quiz-row-meta">
-                      Score : {a.score} / {a.max_score}
-                      {a.rank ? ` · ${a.rank}e sur ${a.total_participants}` : ""}
-                    </div>
-                  </div>
-                  <div className="quiz-row-actions">
-                    <Link
-                      to={`/student/attempts/${a.attempt_id}/result`}
-                      className="btn btn-outline btn-sm"
-                    >
-                      Détails
-                    </Link>
-                    <Link
-                      to={`/quizzes/${a.quiz_id}/leaderboard`}
-                      className="btn btn-primary btn-sm"
-                    >
-                      🏆 Classement
-                    </Link>
+        </div>
+      ) : (
+        <section className="panel-card">
+          <div className="panel-header">
+            <h2>Historique des évaluations</h2>
+            <span className="muted-text">{attempts.length} tentative(s)</span>
+          </div>
+
+          <div className="quiz-list">
+            {attempts.map((attempt) => (
+              <div key={attempt.attempt_id} className="quiz-row">
+                <div>
+                  <div className="quiz-row-title">{attempt.quiz_title}</div>
+                  <div className="quiz-row-meta">
+                    Score :{" "}
+                    <strong>
+                      {attempt.score} / {attempt.max_score}
+                    </strong>
+                    {attempt.percentage !== undefined
+                      ? ` (${attempt.percentage}%)`
+                      : ""}
+                    {attempt.rank
+                      ? ` · ${attempt.rank}e sur ${attempt.total_participants}`
+                      : ""}
+                    {attempt.submitted_at
+                      ? ` · ${formatDate(attempt.submitted_at)}`
+                      : ""}
                   </div>
                 </div>
-              ))}
-            </div>
-          </section>
-        )}
-      </main>
-    </div>
+                <div className="quiz-row-actions">
+                  <Link
+                    to={`/student/attempts/${attempt.attempt_id}/result`}
+                    className="btn btn-outline btn-sm"
+                  >
+                    Correction détaillée
+                  </Link>
+                  <Link
+                    to={`/student/leaderboard?quizId=${attempt.quiz_id}`}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <Trophy size={14} aria-hidden="true" />
+                    Classement
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </StudentLayout>
   );
 }
