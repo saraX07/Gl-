@@ -1,7 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
-
 import { StudentRouteGuard } from "./components/student";
 import AttemptResultPage from "./pages/AttemptResultPage";
 import AvailableQuizzesPage from "./pages/AvailableQuizzesPage";
@@ -9,7 +8,6 @@ import AvailableQuizzesPage from "./pages/AvailableQuizzesPage";
 import AddQuestionsPage from "./pages/AddQuestionsPage";
 import CreateQuizPage from "./pages/CreateQuizPage";
 import ImportQuestionsPage from "./pages/ImportQuestionsPage";
-
 import LandingPage from "./pages/LandingPage";
 import LeaderboardPage from "./pages/LeaderboardPage";
 import LoginPage from "./pages/LoginPage";
