@@ -1,6 +1,7 @@
 from datetime import datetime
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.user import UserRole
 
@@ -13,6 +14,13 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=6, max_length=128)
     role: UserRole
 
+    @field_validator("role", mode="before")
+    @classmethod
+    def normalize_role(cls, value: str) -> str:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
 
 class LoginRequest(BaseModel):
     """Données validées pour la connexion."""
@@ -24,11 +32,11 @@ class LoginRequest(BaseModel):
 class UserResponse(BaseModel):
     """Données publiques d'un utilisateur (sans mot de passe)."""
 
-    id: int
+    id: UUID
     full_name: str
     email: EmailStr
     role: UserRole
-    created_at: datetime
+    created_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

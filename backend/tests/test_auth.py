@@ -45,12 +45,12 @@ def test_register_login_and_me():
             "full_name": "Sara Prof",
             "email": "sara@univ.dz",
             "password": "password123",
-            "role": "TEACHER",
+            "role": "teacher",
         },
     )
     assert res.status_code == 201
     data = res.json()
-    assert data["user"]["role"] == "TEACHER"
+    assert data["user"]["role"] == "teacher"
     token = data["access_token"]
 
     me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
@@ -63,7 +63,7 @@ def test_duplicate_email_returns_409():
         "full_name": "Ali Etudiant",
         "email": "ali@univ.dz",
         "password": "password123",
-        "role": "STUDENT",
+        "role": "student",
     }
     assert client.post("/api/auth/register", json=payload).status_code == 201
     assert client.post("/api/auth/register", json=payload).status_code == 409

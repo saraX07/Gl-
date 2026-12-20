@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import os
+from uuid import UUID
 
 import bcrypt
 from dotenv import load_dotenv
@@ -34,7 +35,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     )
 
 
-def create_access_token(user_id: int, role: str) -> str:
+def create_access_token(user_id: UUID | str, role: str) -> str:
     """Génère un token JWT signé avec une date d'expiration."""
     expire_at = datetime.now(timezone.utc) + timedelta(minutes=JWT_EXPIRE_MINUTES)
     payload = {
@@ -80,7 +81,15 @@ def get_current_user(
             detail="Token invalide.",
         )
 
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    try:
+        parsed_user_id = UUID(str(user_id))
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token invalide.",
+        )
+
+    user = db.query(User).filter(User.id == parsed_user_id).first()
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
