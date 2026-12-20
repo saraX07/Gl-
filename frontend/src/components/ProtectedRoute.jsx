@@ -1,8 +1,8 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 
-// Permet l'accès direct aux pages en mode aperçu si aucun utilisateur réel n'est connecté
-const ALLOW_DIRECT_PREVIEW = true;
+// Protection stricte activée : nécessite une connexion réelle (JWT + BDD)
+const ALLOW_DIRECT_PREVIEW = false;
 
 export default function ProtectedRoute({ allowedRoles, children }) {
   const { user, loading } = useAuth();
@@ -23,8 +23,11 @@ export default function ProtectedRoute({ allowedRoles, children }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    const fallbackPath = user.role === "TEACHER" ? "/teacher" : "/student";
+  const normalizedRole = user.role?.toLowerCase();
+  const normalizedAllowed = allowedRoles?.map((r) => r.toLowerCase());
+
+  if (normalizedAllowed && !normalizedAllowed.includes(normalizedRole)) {
+    const fallbackPath = normalizedRole === "teacher" ? "/teacher" : "/student";
     return <Navigate to={fallbackPath} replace />;
   }
 

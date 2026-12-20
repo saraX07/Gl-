@@ -33,7 +33,8 @@ export default function LeaderboardPage() {
       .finally(() => setLoading(false));
   }, [quizId]);
 
-  const backPath = user?.role === "TEACHER" ? "/teacher" : "/student";
+  const backPath =
+    user?.role?.toLowerCase() === "teacher" ? "/teacher" : "/student";
 
   const first = data?.entries?.[0];
   const second = data?.entries?.[1];

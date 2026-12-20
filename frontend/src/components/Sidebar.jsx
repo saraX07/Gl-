@@ -19,8 +19,8 @@ export default function Sidebar({ defaultRole = "STUDENT" }) {
     navigate("/login");
   }
 
-  const effectiveRole = user?.role || defaultRole;
-  const isTeacher = effectiveRole === "TEACHER";
+  const effectiveRole = (user?.role || defaultRole).toLowerCase();
+  const isTeacher = effectiveRole === "teacher";
   const roleLabel = isTeacher ? "Enseignant" : "Étudiant";
   const displayName =
     user?.full_name || (isTeacher ? "Dr Karim Haddad" : "Sara Benali");

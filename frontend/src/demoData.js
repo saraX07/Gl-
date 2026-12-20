@@ -3,14 +3,14 @@ export const DEMO_TEACHER = {
   id: 1,
   full_name: "Dr Karim Haddad",
   email: "karim.haddad@univ.dz",
-  role: "TEACHER",
+  role: "teacher",
 };
 
 export const DEMO_STUDENT = {
   id: 2,
   full_name: "Sara Benali",
   email: "sara.benali@univ.dz",
-  role: "STUDENT",
+  role: "student",
 };
 
 export const DEMO_QUIZZES = [

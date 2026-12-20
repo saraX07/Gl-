@@ -24,7 +24,9 @@ export default function LoginPage() {
 
     try {
       const user = await login({ email, password });
-      navigate(user.role === "TEACHER" ? "/teacher" : "/student");
+      navigate(
+        user.role?.toLowerCase() === "teacher" ? "/teacher" : "/student"
+      );
     } catch (err) {
       setError(
         err.message ||

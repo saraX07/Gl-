@@ -26,7 +26,7 @@ function HomeView() {
   if (user) {
     return (
       <Navigate
-        to={user.role === "TEACHER" ? "/teacher" : "/student"}
+        to={user.role?.toLowerCase() === "teacher" ? "/teacher" : "/student"}
         replace
       />
     );

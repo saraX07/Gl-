@@ -11,7 +11,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState("STUDENT");
+  const [role, setRole] = useState("student");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [slowNotice, setSlowNotice] = useState(false);
@@ -44,7 +44,9 @@ export default function RegisterPage() {
         password,
         role,
       });
-      navigate(user.role === "TEACHER" ? "/teacher" : "/student");
+      navigate(
+        user.role?.toLowerCase() === "teacher" ? "/teacher" : "/student"
+      );
     } catch (err) {
       setError(err.message || "Erreur lors de l'inscription.");
     } finally {
@@ -168,14 +170,14 @@ export default function RegisterPage() {
                 <span>Je suis</span>
                 <div className="role-grid">
                   <label
-                    className={`role-card ${role === "STUDENT" ? "selected" : ""}`}
+                    className={`role-card ${role === "student" ? "selected" : ""}`}
                   >
                     <input
                       type="radio"
                       name="role"
-                      value="STUDENT"
-                      checked={role === "STUDENT"}
-                      onChange={() => setRole("STUDENT")}
+                      value="student"
+                      checked={role === "student"}
+                      onChange={() => setRole("student")}
                     />
                     <span className="role-radio" />
                     <div>
@@ -185,14 +187,14 @@ export default function RegisterPage() {
                   </label>
 
                   <label
-                    className={`role-card ${role === "TEACHER" ? "selected" : ""}`}
+                    className={`role-card ${role === "teacher" ? "selected" : ""}`}
                   >
                     <input
                       type="radio"
                       name="role"
-                      value="TEACHER"
-                      checked={role === "TEACHER"}
-                      onChange={() => setRole("TEACHER")}
+                      value="teacher"
+                      checked={role === "teacher"}
+                      onChange={() => setRole("teacher")}
                     />
                     <span className="role-radio" />
                     <div>
