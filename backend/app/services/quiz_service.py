@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.attempt import Attempt, AttemptStatus
@@ -16,6 +17,22 @@ from app.schemas.quiz import (
 )
 
 DEFAULT_NETWORK_GRACE_SECONDS = 15
+DEFAULT_CATEGORY = "Génie logiciel"
+
+
+def _normalize_category(raw: str | None) -> str:
+    cleaned = (raw or "").strip()
+    return cleaned if cleaned else DEFAULT_CATEGORY
+
+
+def _compute_total_points(quiz: Quiz) -> float:
+    if quiz.questions:
+        total = sum(
+            float(q.points if q.points is not None else (quiz.points_correct or 2.0))
+            for q in quiz.questions
+        )
+        return round(total, 2)
+    return round(_drawn_count(quiz) * float(quiz.points_correct or 0.0), 2)
 
 
 def _normalize_difficulty(raw: str | None) -> DifficultyLevel:
@@ -87,12 +104,14 @@ def _to_summary(quiz: Quiz, participants_count: int) -> QuizSummaryOut:
         id=quiz.id,
         title=quiz.title,
         description=quiz.description or "",
+        category=_normalize_category(quiz.category),
         duration_minutes=quiz.duration,
         points_correct=float(quiz.points_correct or 0.0),
         points_wrong=float(quiz.points_wrong or 0.0),
-        easy_count=0,
-        medium_count=0,
-        hard_count=0,
+        total_points=_compute_total_points(quiz),
+        easy_count=int(quiz.easy_count or 0),
+        medium_count=int(quiz.medium_count or 0),
+        hard_count=int(quiz.hard_count or 0),
         drawn_questions_count=_drawn_count(quiz),
         bank_count=len(quiz.questions),
         is_published=bool(quiz.is_published),
@@ -101,12 +120,13 @@ def _to_summary(quiz: Quiz, participants_count: int) -> QuizSummaryOut:
     )
 
 
-def _to_teacher_question(question: Question) -> QuestionTeacherOut:
+def _to_teacher_question(question: Question, default_points: float = 2.0) -> QuestionTeacherOut:
     return QuestionTeacherOut(
         id=question.id,
         prompt=question.question_text,
         difficulty=_normalize_difficulty(question.difficulty),
-        explanation=None,
+        points=float(question.points if question.points is not None else default_points),
+        explanation=question.explanation,
         choices=[
             ChoiceTeacherOut(
                 id=c.id,
@@ -118,14 +138,19 @@ def _to_teacher_question(question: Question) -> QuestionTeacherOut:
     )
 
 
-def list_teacher_quizzes(db: Session, teacher_id: UUID) -> list[QuizSummaryOut]:
-    quizzes = (
+def list_teacher_quizzes(
+    db: Session,
+    teacher_id: UUID,
+    category: str | None = None,
+) -> list[QuizSummaryOut]:
+    query = (
         db.query(Quiz)
         .options(selectinload(Quiz.questions))
         .filter(Quiz.teacher_id == teacher_id)
-        .order_by(Quiz.created_at.desc())
-        .all()
     )
+    if category and category.strip() and category.strip().upper() != "ALL":
+        query = query.filter(func.lower(Quiz.category) == category.strip().lower())
+    quizzes = query.order_by(Quiz.created_at.desc()).all()
     counts = _participants_map(db, [q.id for q in quizzes])
     return [_to_summary(q, counts.get(q.id, 0)) for q in quizzes]
 
@@ -167,26 +192,64 @@ def get_teacher_quiz_detail(
     quiz = get_quiz_for_teacher(db, quiz_id, teacher_id)
     counts = _participants_map(db, [quiz.id])
     summary = _to_summary(quiz, counts.get(quiz.id, 0))
+    default_points = float(quiz.points_correct or 2.0)
     return QuizTeacherDetailOut(
         **summary.model_dump(),
         network_grace_seconds=DEFAULT_NETWORK_GRACE_SECONDS,
-        questions=[_to_teacher_question(q) for q in quiz.questions],
+        questions=[_to_teacher_question(q, default_points) for q in quiz.questions],
     )
 
 
 def _replace_questions(quiz: Quiz, questions_data: list, points_correct: float) -> None:
-    quiz.questions.clear()
+    existing_by_id = {q.id: q for q in quiz.questions}
+    kept_ids: set[UUID] = set()
+
     for q_data in questions_data:
-        question = Question(
-            question_text=q_data.prompt.strip(),
-            difficulty=q_data.difficulty.value,
-            points=points_correct,
+        q_points = (
+            float(q_data.points) if q_data.points is not None else float(points_correct)
         )
-        for c_data in q_data.choices:
-            question.choices.append(
-                Choice(choice_text=c_data.label.strip(), is_correct=c_data.is_correct)
+        q_explanation = (q_data.explanation or "").strip() or None
+        if q_data.id and q_data.id in existing_by_id:
+            question = existing_by_id[q_data.id]
+            kept_ids.add(question.id)
+            question.question_text = q_data.prompt.strip()
+            question.difficulty = q_data.difficulty.value
+            question.points = q_points
+            question.explanation = q_explanation
+
+            # Mise à jour des choix en place pour préserver les FK si des tentatives existent
+            old_choices = list(question.choices)
+            new_choices_data = q_data.choices
+            for idx, c_data in enumerate(new_choices_data):
+                if idx < len(old_choices):
+                    old_choices[idx].choice_text = c_data.label.strip()
+                    old_choices[idx].is_correct = c_data.is_correct
+                else:
+                    question.choices.append(
+                        Choice(
+                            choice_text=c_data.label.strip(),
+                            is_correct=c_data.is_correct,
+                        )
+                    )
+            if len(old_choices) > len(new_choices_data):
+                for extra_choice in old_choices[len(new_choices_data) :]:
+                    question.choices.remove(extra_choice)
+        else:
+            question = Question(
+                question_text=q_data.prompt.strip(),
+                difficulty=q_data.difficulty.value,
+                points=q_points,
+                explanation=q_explanation,
             )
-        quiz.questions.append(question)
+            for c_data in q_data.choices:
+                question.choices.append(
+                    Choice(choice_text=c_data.label.strip(), is_correct=c_data.is_correct)
+                )
+            quiz.questions.append(question)
+
+    for existing_q in list(quiz.questions):
+        if existing_q.id is not None and existing_q.id in existing_by_id and existing_q.id not in kept_ids:
+            quiz.questions.remove(existing_q)
 
 
 def create_quiz(db: Session, teacher_id: UUID, data: QuizIn) -> QuizTeacherDetailOut:
@@ -195,8 +258,12 @@ def create_quiz(db: Session, teacher_id: UUID, data: QuizIn) -> QuizTeacherDetai
         teacher_id=teacher_id,
         title=data.title.strip(),
         description=data.description.strip(),
+        category=_normalize_category(data.category),
         duration=data.duration_minutes,
         questions_count=total_draw if total_draw > 0 else len(data.questions),
+        easy_count=int(data.easy_count or 0),
+        medium_count=int(data.medium_count or 0),
+        hard_count=int(data.hard_count or 0),
         points_correct=data.points_correct,
         points_wrong=_normalize_wrong_penalty(data.points_wrong),
         is_published=False,
@@ -218,8 +285,12 @@ def update_quiz(
     total_draw = data.easy_count + data.medium_count + data.hard_count
     quiz.title = data.title.strip()
     quiz.description = data.description.strip()
+    quiz.category = _normalize_category(data.category)
     quiz.duration = data.duration_minutes
     quiz.questions_count = total_draw if total_draw > 0 else len(data.questions)
+    quiz.easy_count = int(data.easy_count or 0)
+    quiz.medium_count = int(data.medium_count or 0)
+    quiz.hard_count = int(data.hard_count or 0)
     quiz.points_correct = data.points_correct
     quiz.points_wrong = _normalize_wrong_penalty(data.points_wrong)
 
@@ -228,14 +299,28 @@ def update_quiz(
         quiz.questions, data.easy_count, data.medium_count, data.hard_count
     )
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Impossible de supprimer une question ou un choix déjà utilisé dans une tentative étudiante.",
+        )
     return get_teacher_quiz_detail(db, quiz.id, teacher_id)
 
 
 def delete_quiz(db: Session, quiz_id: UUID, teacher_id: UUID) -> None:
     quiz = get_quiz_for_teacher(db, quiz_id, teacher_id)
     db.delete(quiz)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Impossible de supprimer ce quiz car des tentatives étudiantes y sont déjà associées.",
+        )
 
 
 def set_quiz_published(

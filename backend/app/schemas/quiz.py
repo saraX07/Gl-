@@ -25,8 +25,10 @@ class ChoiceStudentOut(BaseModel):
 
 
 class QuestionIn(BaseModel):
+    id: UUID | None = None
     prompt: str = Field(..., min_length=3, max_length=2000)
     difficulty: DifficultyLevel = DifficultyLevel.MEDIUM
+    points: float | None = Field(default=None, gt=0, le=100)
     explanation: str | None = Field(default=None, max_length=2000)
     choices: list[ChoiceIn] = Field(..., min_length=2, max_length=6)
 
@@ -44,6 +46,7 @@ class QuestionTeacherOut(BaseModel):
     id: UUID
     prompt: str
     difficulty: DifficultyLevel
+    points: float = 2.0
     explanation: str | None = None
     choices: list[ChoiceTeacherOut]
 
@@ -60,10 +63,12 @@ class QuestionStudentOut(BaseModel):
 class QuizIn(BaseModel):
     title: str = Field(..., min_length=2, max_length=150)
     description: str = Field(default="", max_length=2000)
+    category: str | None = Field(default="Génie logiciel", max_length=100)
     duration_minutes: int = Field(default=15, ge=1, le=240)
     network_grace_seconds: int = Field(default=15, ge=0, le=120)
     points_correct: float = Field(default=2.0, gt=0, le=100)
     points_wrong: float = Field(default=-0.5, ge=-100, le=100)
+    total_points: float | None = Field(default=None, gt=0, le=1000)
     easy_count: int = Field(default=0, ge=0, le=200)
     medium_count: int = Field(default=0, ge=0, le=200)
     hard_count: int = Field(default=0, ge=0, le=200)
@@ -74,9 +79,11 @@ class QuizSummaryOut(BaseModel):
     id: UUID
     title: str
     description: str
+    category: str = "Génie logiciel"
     duration_minutes: int
     points_correct: float
     points_wrong: float
+    total_points: float = 0.0
     easy_count: int
     medium_count: int
     hard_count: int

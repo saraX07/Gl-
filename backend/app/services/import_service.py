@@ -148,10 +148,28 @@ def parse_dirty_csv(content: str) -> tuple[list[QuestionIn], ImportReportOut]:
             for idx, opt in enumerate(options)
         ]
         explanation = (row.get("explanation") or row.get("explication") or "").strip() or None
+        points_raw = (row.get("points") or row.get("score") or "").strip()
+        points_val: float | None = None
+        if points_raw:
+            try:
+                parsed_pts = float(points_raw.replace(",", "."))
+                if parsed_pts <= 0:
+                    raise ValueError("<= 0")
+                points_val = parsed_pts
+            except ValueError:
+                errors.append(
+                    ImportRowError(
+                        row_number=row_num,
+                        reason=f"Points invalides ('{points_raw}'). Attendu : nombre positif.",
+                        raw_preview=preview,
+                    )
+                )
+                continue
         valid_questions.append(
             QuestionIn(
                 prompt=prompt,
                 difficulty=difficulty,
+                points=points_val,
                 explanation=explanation,
                 choices=choices,
             )
@@ -268,10 +286,28 @@ def parse_dirty_json(content: str) -> tuple[list[QuestionIn], ImportReportOut]:
         explanation = (
             str(item.get("explanation") or item.get("explication") or "").strip() or None
         )
+        points_raw = item.get("points")
+        points_val: float | None = None
+        if points_raw is not None and str(points_raw).strip() != "":
+            try:
+                parsed_pts = float(str(points_raw).replace(",", "."))
+                if parsed_pts <= 0:
+                    raise ValueError("<= 0")
+                points_val = parsed_pts
+            except ValueError:
+                errors.append(
+                    ImportRowError(
+                        row_number=idx,
+                        reason=f"Points invalides ('{points_raw}'). Attendu : nombre positif.",
+                        raw_preview=preview,
+                    )
+                )
+                continue
         valid_questions.append(
             QuestionIn(
                 prompt=prompt,
                 difficulty=difficulty,
+                points=points_val,
                 explanation=explanation,
                 choices=choices,
             )
@@ -311,12 +347,13 @@ def import_questions_to_quiz(
             detail="Format non supporté. Envoyez un fichier .csv ou .json.",
         )
 
-    points = float(quiz.points_correct or 2.0)
+    default_points = float(quiz.points_correct or 2.0)
     for q_in in questions_in:
         question = Question(
             question_text=q_in.prompt,
             difficulty=q_in.difficulty.value,
-            points=points,
+            points=float(q_in.points) if q_in.points is not None else default_points,
+            explanation=q_in.explanation,
         )
         for c_in in q_in.choices:
             question.choices.append(
@@ -328,6 +365,93 @@ def import_questions_to_quiz(
         db.commit()
 
     return report
+
+
+def fetch_opentdb_preview(
+    amount: int = 5,
+    difficulty: str | None = None,
+) -> list[dict]:
+    """Récupère des questions tech depuis Open Trivia DB sans les enregistrer en BDD."""
+    import random
+
+    params: dict[str, str | int] = {
+        "amount": max(1, min(amount, 20)),
+        "category": 18,
+        "type": "multiple",
+    }
+    if difficulty in ("easy", "medium", "hard"):
+        params["difficulty"] = difficulty
+
+    try:
+        resp = httpx.get("https://opentdb.com/api.php", params=params, timeout=8.0)
+        resp.raise_for_status()
+        payload = resp.json()
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Open Trivia DB est temporairement indisponible. Réessayez plus tard.",
+        )
+
+    results = payload.get("results", [])
+    preview: list[dict] = []
+    for idx, item in enumerate(results):
+        prompt = html.unescape(item.get("question", "")).strip()
+        diff = normalize_difficulty(item.get("difficulty")) or DifficultyLevel.MEDIUM
+        correct = html.unescape(item.get("correct_answer", "")).strip()
+        incorrects = [
+            html.unescape(x).strip() for x in item.get("incorrect_answers", [])
+        ]
+        if not prompt or not correct or not incorrects:
+            continue
+
+        choices = [{"label": correct, "is_correct": True}] + [
+            {"label": inc, "is_correct": False} for inc in incorrects
+        ]
+        random.shuffle(choices)
+        preview.append(
+            {
+                "temp_id": f"otdb-{idx}-{abs(hash(prompt)) % 100000}",
+                "prompt": prompt,
+                "difficulty": diff.value,
+                "explanation": None,
+                "choices": choices,
+            }
+        )
+    return preview
+
+
+def bulk_add_questions_to_quiz(
+    db: Session,
+    quiz_id: UUID,
+    teacher_id: UUID,
+    questions_in: list[QuestionIn],
+) -> ImportReportOut:
+    """Ajoute en masse des questions validées (ex. sélection Open Trivia DB) dans Supabase."""
+    quiz = get_quiz_for_teacher(db, quiz_id, teacher_id)
+    default_points = float(quiz.points_correct or 2.0)
+
+    for q_in in questions_in:
+        question = Question(
+            question_text=q_in.prompt.strip(),
+            difficulty=q_in.difficulty.value,
+            points=float(q_in.points) if q_in.points is not None else default_points,
+            explanation=(q_in.explanation or "").strip() or None,
+        )
+        for c_in in q_in.choices:
+            question.choices.append(
+                Choice(choice_text=c_in.label.strip(), is_correct=c_in.is_correct)
+            )
+        quiz.questions.append(question)
+
+    if questions_in:
+        db.commit()
+
+    return ImportReportOut(
+        total_rows=len(questions_in),
+        imported_count=len(questions_in),
+        rejected_count=0,
+        errors=[],
+    )
 
 
 def import_from_opentdb(

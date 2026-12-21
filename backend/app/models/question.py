@@ -43,6 +43,7 @@ class Question(Base):
     question_text = Column(Text, nullable=False)
     difficulty = Column(String(20), nullable=False, default="MEDIUM")
     points = Column(Numeric(5, 2), nullable=True, default=2)
+    explanation = Column(Text, nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

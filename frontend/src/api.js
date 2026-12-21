@@ -93,8 +93,12 @@ export function logoutUser() {
 }
 
 // --- Gestion des quiz (Enseignant) ---
-export function getTeacherQuizzes() {
-  return apiRequest("/api/quizzes/teacher", { method: "GET" });
+export function getTeacherQuizzes(category = "") {
+  const qs =
+    category && category !== "ALL"
+      ? `?${new URLSearchParams({ category }).toString()}`
+      : "";
+  return apiRequest(`/api/quizzes/teacher${qs}`, { method: "GET" });
 }
 
 export function getTeacherQuizDetail(quizId) {
@@ -140,6 +144,21 @@ export function importOpenTdbQuestions(quizId, amount = 5, difficulty = "") {
   if (difficulty) params.set("difficulty", difficulty);
   return apiRequest(`/api/quizzes/${quizId}/import-opentdb?${params}`, {
     method: "POST",
+  });
+}
+
+export function previewOpenTdbQuestions(amount = 5, difficulty = "") {
+  const params = new URLSearchParams({ amount: String(amount) });
+  if (difficulty) params.set("difficulty", difficulty);
+  return apiRequest(`/api/quizzes/opentdb/preview?${params}`, {
+    method: "GET",
+  });
+}
+
+export function bulkAddQuizQuestions(quizId, questions) {
+  return apiRequest(`/api/quizzes/${quizId}/questions/bulk`, {
+    method: "POST",
+    body: JSON.stringify(questions),
   });
 }
 

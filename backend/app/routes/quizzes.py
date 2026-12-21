@@ -8,12 +8,18 @@ from app.database import get_db
 from app.models.user import User, UserRole
 from app.schemas.quiz import (
     ImportReportOut,
+    QuestionIn,
     QuizIn,
     QuizSummaryOut,
     QuizTeacherDetailOut,
 )
 from app.security import get_current_user, require_role
-from app.services.import_service import import_from_opentdb, import_questions_to_quiz
+from app.services.import_service import (
+    bulk_add_questions_to_quiz,
+    fetch_opentdb_preview,
+    import_from_opentdb,
+    import_questions_to_quiz,
+)
 from app.services.quiz_service import (
     create_quiz,
     delete_quiz,
@@ -33,11 +39,12 @@ class PublishPayload(BaseModel):
 
 @router.get("/teacher", response_model=list[QuizSummaryOut])
 def get_my_quizzes(
+    category: str | None = Query(default=None),
     current_user: User = Depends(require_role(UserRole.TEACHER.value)),
     db: Session = Depends(get_db),
 ):
-    """Liste les quiz créés par l'enseignant connecté."""
-    return list_teacher_quizzes(db, current_user.id)
+    """Liste les quiz créés par l'enseignant connecté (filtrable par catégorie)."""
+    return list_teacher_quizzes(db, current_user.id, category=category)
 
 
 @router.get("/available", response_model=list[QuizSummaryOut])
@@ -117,6 +124,27 @@ async def import_quiz_questions(
     return import_questions_to_quiz(
         db, quiz_id, current_user.id, file.filename or "", raw_bytes
     )
+
+
+@router.get("/opentdb/preview")
+def preview_opentdb_questions(
+    amount: int = Query(default=5, ge=1, le=20),
+    difficulty: str | None = Query(default=None),
+    _: User = Depends(require_role(UserRole.TEACHER.value)),
+):
+    """Récupère des questions tech depuis Open Trivia DB pour prévisualisation/sélection."""
+    return fetch_opentdb_preview(amount=amount, difficulty=difficulty)
+
+
+@router.post("/{quiz_id}/questions/bulk", response_model=ImportReportOut)
+def bulk_add_questions(
+    quiz_id: UUID,
+    questions: list[QuestionIn],
+    current_user: User = Depends(require_role(UserRole.TEACHER.value)),
+    db: Session = Depends(get_db),
+):
+    """Ajoute au quiz uniquement les questions sélectionnées par l'enseignant."""
+    return bulk_add_questions_to_quiz(db, quiz_id, current_user.id, questions)
 
 
 @router.post("/{quiz_id}/import-opentdb", response_model=ImportReportOut)
