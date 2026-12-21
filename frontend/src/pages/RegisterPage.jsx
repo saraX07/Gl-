@@ -12,6 +12,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [role, setRole] = useState("student");
+  const [secretCode, setSecretCode] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [slowNotice, setSlowNotice] = useState(false);
@@ -24,12 +25,25 @@ export default function RegisterPage() {
       setError("Le nom complet doit contenir au moins 2 caractères.");
       return;
     }
+    if (
+      role === "student" &&
+      !email.trim().toLowerCase().endsWith("@estin.dz")
+    ) {
+      setError(
+        "L'adresse email d'un étudiant doit être de la forme nom@estin.dz."
+      );
+      return;
+    }
     if (password.length < 6) {
       setError("Le mot de passe doit contenir au moins 6 caractères.");
       return;
     }
     if (password !== confirmPassword) {
       setError("Les deux mots de passe ne correspondent pas.");
+      return;
+    }
+    if (role === "teacher" && !secretCode.trim()) {
+      setError("Le code secret est obligatoire pour un compte Enseignant.");
       return;
     }
 
@@ -43,6 +57,7 @@ export default function RegisterPage() {
         email,
         password,
         role,
+        secret_code: secretCode.trim() || null,
       });
       navigate(
         user.role?.toLowerCase() === "teacher" ? "/teacher" : "/student"
@@ -130,13 +145,22 @@ export default function RegisterPage() {
               </label>
 
               <label className="field">
-                <span>✉️ Adresse email</span>
+                <span>
+                  ✉️ Adresse email{" "}
+                  {role === "student" && (
+                    <small className="muted-text">(@estin.dz requis)</small>
+                  )}
+                </span>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="prenom.nom@universite.dz"
+                  placeholder={
+                    role === "student"
+                      ? "nom@estin.dz"
+                      : "prenom.nom@universite.dz"
+                  }
                 />
               </label>
 
@@ -204,6 +228,28 @@ export default function RegisterPage() {
                   </label>
                 </div>
               </div>
+
+              <label className="field">
+                <span>
+                  🔑 Code secret{" "}
+                  <small className="muted-text">
+                    {role === "teacher"
+                      ? "(obligatoire pour Enseignant)"
+                      : "(optionnel pour Étudiant)"}
+                  </small>
+                </span>
+                <input
+                  type="text"
+                  required={role === "teacher"}
+                  value={secretCode}
+                  onChange={(e) => setSecretCode(e.target.value)}
+                  placeholder={
+                    role === "teacher"
+                      ? "Entrez le code secret enseignant"
+                      : "Laissez vide si vous êtes étudiant"
+                  }
+                />
+              </label>
 
               <button
                 type="submit"

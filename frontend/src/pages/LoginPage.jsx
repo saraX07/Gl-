@@ -9,6 +9,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [secretCode, setSecretCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -23,7 +24,11 @@ export default function LoginPage() {
     const timer = setTimeout(() => setSlowNotice(true), 3000);
 
     try {
-      const user = await login({ email, password });
+      const user = await login({
+        email,
+        password,
+        secret_code: secretCode.trim() || null,
+      });
       navigate(
         user.role?.toLowerCase() === "teacher" ? "/teacher" : "/student"
       );
@@ -107,7 +112,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="prenom.nom@universite.dz"
+                  placeholder="nom@estin.dz"
                 />
               </label>
 
@@ -129,6 +134,21 @@ export default function LoginPage() {
                     {showPassword ? "Masquer" : "Afficher"}
                   </button>
                 </div>
+              </label>
+
+              <label className="field">
+                <span>
+                  🔑 Code secret{" "}
+                  <small className="muted-text">
+                    (obligatoire Enseignant · optionnel Étudiant)
+                  </small>
+                </span>
+                <input
+                  type="text"
+                  value={secretCode}
+                  onChange={(e) => setSecretCode(e.target.value)}
+                  placeholder="Laissez vide si vous êtes étudiant"
+                />
               </label>
 
               <button

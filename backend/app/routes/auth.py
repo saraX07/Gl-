@@ -30,7 +30,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     """Connecte un utilisateur et renvoie un token JWT."""
-    user = authenticate_user(db, payload.email, payload.password)
+    user = authenticate_user(
+        db, payload.email, payload.password, payload.secret_code
+    )
     token = create_access_token(user_id=user.id, role=user.role)
     return TokenResponse(access_token=token, user=user)
 

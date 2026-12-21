@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -6,6 +8,8 @@ from sqlalchemy.orm import sessionmaker
 from app.database import Base, get_db
 from app.main import app
 from app.security import hash_password, verify_password
+
+os.environ.setdefault("TEACHER_SECRET_CODE", "quizArena2026")
 
 SQLALCHEMY_TEST_URL = "sqlite:///./test_auth.db"
 engine = create_engine(SQLALCHEMY_TEST_URL, connect_args={"check_same_thread": False})
@@ -52,6 +56,7 @@ def test_register_login_and_me():
             "email": "sara@univ.dz",
             "password": "password123",
             "role": "teacher",
+            "secret_code": "quizArena2026",
         },
     )
     assert res.status_code == 201
@@ -64,10 +69,92 @@ def test_register_login_and_me():
     assert me.json()["email"] == "sara@univ.dz"
 
 
+def test_student_requires_estin_email():
+    bad = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Ali Etudiant",
+            "email": "ali@gmail.com",
+            "password": "password123",
+            "role": "student",
+        },
+    )
+    assert bad.status_code == 422
+
+    ok = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Ali Etudiant",
+            "email": "ali@estin.dz",
+            "password": "password123",
+            "role": "student",
+        },
+    )
+    assert ok.status_code == 201
+
+    # Connexion étudiant sans code secret autorisée
+    login_ok = client.post(
+        "/api/auth/login",
+        json={"email": "ali@estin.dz", "password": "password123"},
+    )
+    assert login_ok.status_code == 200
+
+
+def test_teacher_login_requires_secret_code():
+    bad_reg = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Karim Prof",
+            "email": "karim@univ.dz",
+            "password": "password123",
+            "role": "teacher",
+        },
+    )
+    assert bad_reg.status_code == 403
+
+    ok_reg = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Karim Prof",
+            "email": "karim@univ.dz",
+            "password": "password123",
+            "role": "teacher",
+            "secret_code": "quizArena2026",
+        },
+    )
+    assert ok_reg.status_code == 201
+
+    no_code = client.post(
+        "/api/auth/login",
+        json={"email": "karim@univ.dz", "password": "password123"},
+    )
+    assert no_code.status_code == 403
+
+    wrong_code = client.post(
+        "/api/auth/login",
+        json={
+            "email": "karim@univ.dz",
+            "password": "password123",
+            "secret_code": "mauvais",
+        },
+    )
+    assert wrong_code.status_code == 403
+
+    valid_code = client.post(
+        "/api/auth/login",
+        json={
+            "email": "karim@univ.dz",
+            "password": "password123",
+            "secret_code": "quizArena2026",
+        },
+    )
+    assert valid_code.status_code == 200
+
+
 def test_duplicate_email_returns_409():
     payload = {
         "full_name": "Ali Etudiant",
-        "email": "ali@univ.dz",
+        "email": "ali@estin.dz",
         "password": "password123",
         "role": "student",
     }

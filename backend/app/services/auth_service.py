@@ -1,13 +1,29 @@
+import os
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.user import RegisterRequest
 from app.security import hash_password, verify_password
 
 
+def _verify_teacher_secret_code(role: str, secret_code: str | None) -> None:
+    """Vérifie le code secret si l'utilisateur a le rôle Enseignant."""
+    if role == UserRole.TEACHER.value:
+        expected_code = os.getenv("TEACHER_SECRET_CODE", "quizArena2026").strip()
+        provided_code = (secret_code or "").strip()
+        if not expected_code or provided_code != expected_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Code secret enseignant requis ou invalide.",
+            )
+
+
 def register_user(db: Session, data: RegisterRequest) -> User:
-    """Crée un nouvel utilisateur après vérification de l'unicité de l'email."""
+    """Crée un nouvel utilisateur après vérification du code enseignant et de l'email."""
+    _verify_teacher_secret_code(data.role.value, data.secret_code)
+
     normalized_email = data.email.strip().lower()
 
     existing_user = db.query(User).filter(User.email == normalized_email).first()
@@ -29,8 +45,10 @@ def register_user(db: Session, data: RegisterRequest) -> User:
     return user
 
 
-def authenticate_user(db: Session, email: str, password: str) -> User:
-    """Vérifie les identifiants et renvoie l'utilisateur si valides."""
+def authenticate_user(
+    db: Session, email: str, password: str, secret_code: str | None = None
+) -> User:
+    """Vérifie les identifiants et le code secret enseignant si nécessaire."""
     normalized_email = email.strip().lower()
     user = db.query(User).filter(User.email == normalized_email).first()
 
@@ -39,4 +57,6 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email ou mot de passe incorrect.",
         )
+
+    _verify_teacher_secret_code(user.role, secret_code)
     return user

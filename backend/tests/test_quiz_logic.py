@@ -121,6 +121,7 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
             "email": "prof@test.dz",
             "password": "password123",
             "role": "teacher",
+            "secret_code": "quizArena2026",
         },
     )
     t_token = t_res.json()["access_token"]
@@ -166,7 +167,7 @@ def test_full_quiz_flow_no_answers_leaked_and_leaderboard():
         "/api/auth/register",
         json={
             "full_name": "Etud Test",
-            "email": "etud@test.dz",
+            "email": "etud@estin.dz",
             "password": "password123",
             "role": "student",
         },
@@ -215,6 +216,7 @@ def test_teacher_ownership_enforced():
             "email": "p1@test.dz",
             "password": "password123",
             "role": "teacher",
+            "secret_code": "quizArena2026",
         },
     ).json()["access_token"]
     t2 = client.post(
@@ -224,6 +226,7 @@ def test_teacher_ownership_enforced():
             "email": "p2@test.dz",
             "password": "password123",
             "role": "teacher",
+            "secret_code": "quizArena2026",
         },
     ).json()["access_token"]
 
