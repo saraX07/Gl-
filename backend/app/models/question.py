@@ -41,7 +41,7 @@ class Question(Base):
         index=True,
     )
     question_text = Column(Text, nullable=False)
-    difficulty = Column(String(20), nullable=False, default="MEDIUM")
+    difficulty = Column(String(20), nullable=False, default="medium")
     points = Column(Numeric(5, 2), nullable=True, default=2)
     explanation = Column(Text, nullable=True)
     created_at = Column(

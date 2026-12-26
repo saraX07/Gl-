@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import "../styles/quizManagement.css";
@@ -14,8 +15,14 @@ export default function TeacherSidebar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    setIsOpen(false);
+  }, [location.pathname]);
 
   async function handleLogout() {
+    setIsOpen(false);
     await logout();
     navigate("/login");
   }
@@ -43,48 +50,104 @@ export default function TeacherSidebar() {
   ];
 
   return (
-    <aside className="sidebar">
-      <Link to="/" className="sidebar-brand">
-        <span className="brand-icon">
-          <BrandCapIcon />
-        </span>
-        <span className="brand-text">QuizArena</span>
-      </Link>
-
-      <div className="sidebar-user">
-        <div className="avatar-circle">{getInitials(displayName)}</div>
-        <div className="sidebar-user-info">
-          <div className="sidebar-user-name">{displayName}</div>
-          <div className="sidebar-user-role">Enseignant</div>
-        </div>
-      </div>
-
-      <nav className="sidebar-nav">
-        {navItems.map((item) => {
-          const isActive = item.matchPaths
-            ? item.matchPaths.includes(location.pathname)
-            : item.matchPrefix
-            ? location.pathname.includes(item.matchPrefix)
-            : location.pathname === item.to;
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={`sidebar-item ${isActive ? "active" : ""}`}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-
+    <>
+      {/* Barre supérieure affichée uniquement sur tablette/mobile (<= 880px) */}
+      <header className="teacher-mobile-topbar">
         <button
           type="button"
-          onClick={handleLogout}
-          className="sidebar-item sidebar-logout"
+          className="teacher-menu-toggle"
+          onClick={() => setIsOpen(true)}
+          aria-label="Ouvrir le menu"
+          aria-expanded={isOpen}
         >
-          🚪 Se déconnecter
+          ☰
         </button>
-      </nav>
-    </aside>
+        <Link to="/teacher/dashboard" className="teacher-mobile-brand">
+          <span className="brand-icon">
+            <BrandCapIcon />
+          </span>
+          <span className="brand-text">QuizArena</span>
+        </Link>
+        <div
+          className="avatar-circle teacher-mobile-avatar"
+          title={displayName}
+        >
+          {getInitials(displayName)}
+        </div>
+      </header>
+
+      {isOpen && (
+        <div
+          className="teacher-sidebar-backdrop"
+          onClick={() => setIsOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`sidebar teacher-sidebar ${isOpen ? "open" : ""}`}
+        aria-label="Navigation enseignant"
+      >
+        <div className="teacher-sidebar-top">
+          <Link
+            to="/"
+            className="sidebar-brand"
+            onClick={() => setIsOpen(false)}
+          >
+            <span className="brand-icon">
+              <BrandCapIcon />
+            </span>
+            <span className="brand-text">QuizArena</span>
+          </Link>
+
+          <button
+            type="button"
+            className="teacher-sidebar-close"
+            onClick={() => setIsOpen(false)}
+            aria-label="Fermer le menu"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="sidebar-user teacher-sidebar-user">
+          <div className="avatar-circle">{getInitials(displayName)}</div>
+          <div className="sidebar-user-info">
+            <div className="sidebar-user-name">{displayName}</div>
+            <div className="sidebar-user-role">Enseignant</div>
+          </div>
+        </div>
+
+        <nav className="sidebar-nav teacher-sidebar-nav">
+          {navItems.map((item) => {
+            const isActive = item.matchPaths
+              ? item.matchPaths.includes(location.pathname)
+              : item.matchPrefix
+              ? location.pathname.includes(item.matchPrefix)
+              : location.pathname === item.to;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setIsOpen(false)}
+                className={`sidebar-item ${isActive ? "active" : ""}`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="teacher-sidebar-footer">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="sidebar-item sidebar-logout teacher-sidebar-logout"
+          >
+            🚪 Se déconnecter
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }

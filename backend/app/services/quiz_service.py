@@ -213,7 +213,7 @@ def _replace_questions(quiz: Quiz, questions_data: list, points_correct: float) 
             question = existing_by_id[q_data.id]
             kept_ids.add(question.id)
             question.question_text = q_data.prompt.strip()
-            question.difficulty = q_data.difficulty.value
+            question.difficulty = q_data.difficulty.value.lower()
             question.points = q_points
             question.explanation = q_explanation
 
@@ -237,7 +237,7 @@ def _replace_questions(quiz: Quiz, questions_data: list, points_correct: float) 
         else:
             question = Question(
                 question_text=q_data.prompt.strip(),
-                difficulty=q_data.difficulty.value,
+                difficulty=q_data.difficulty.value.lower(),
                 points=q_points,
                 explanation=q_explanation,
             )

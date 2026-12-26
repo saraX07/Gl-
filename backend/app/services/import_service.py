@@ -351,7 +351,7 @@ def import_questions_to_quiz(
     for q_in in questions_in:
         question = Question(
             question_text=q_in.prompt,
-            difficulty=q_in.difficulty.value,
+            difficulty=q_in.difficulty.value.lower(),
             points=float(q_in.points) if q_in.points is not None else default_points,
             explanation=q_in.explanation,
         )
@@ -433,7 +433,7 @@ def bulk_add_questions_to_quiz(
     for q_in in questions_in:
         question = Question(
             question_text=q_in.prompt.strip(),
-            difficulty=q_in.difficulty.value,
+            difficulty=q_in.difficulty.value.lower(),
             points=float(q_in.points) if q_in.points is not None else default_points,
             explanation=(q_in.explanation or "").strip() or None,
         )
@@ -502,7 +502,7 @@ def import_from_opentdb(
 
         question = Question(
             question_text=prompt,
-            difficulty=diff.value,
+            difficulty=diff.value.lower(),
             points=points,
         )
         question.choices.append(Choice(choice_text=correct, is_correct=True))
