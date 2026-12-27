@@ -5,7 +5,10 @@ export default function QuestionNavigation({
   onJump,
 }) {
   const answeredCount = questions.reduce(
-    (count, q) => (answers[q.id] !== undefined && answers[q.id] !== null ? count + 1 : count),
+    (count, q) =>
+      answers[String(q.id)] !== undefined && answers[String(q.id)] !== null
+        ? count + 1
+        : count,
     0
   );
 
@@ -25,7 +28,8 @@ export default function QuestionNavigation({
         {questions.map((question, idx) => {
           const isCurrent = idx === currentIndex;
           const isAnswered =
-            answers[question.id] !== undefined && answers[question.id] !== null;
+            answers[String(question.id)] !== undefined &&
+            answers[String(question.id)] !== null;
 
           return (
             <button

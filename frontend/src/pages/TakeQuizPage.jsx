@@ -83,7 +83,7 @@ export default function TakeQuizPage() {
       const data = await getAttempt(attemptId);
       const status = (data.status || "").toLowerCase();
 
-      if (status === "submitted") {
+      if (status === "completed" || status === "submitted") {
         navigate(`/student/attempts/${data.attempt_id}/result`, {
           replace: true,
         });

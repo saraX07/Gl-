@@ -43,6 +43,7 @@ def test_teacher_category_and_question_points_crud():
             "email": "prof.cat@test.dz",
             "password": "password123",
             "role": "teacher",
+            "secret_code": "quizArena2026",
         },
     )
     assert t_res.status_code == 201

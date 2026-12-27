@@ -32,6 +32,13 @@ DEFAULT_QUIZ_INSTRUCTIONS = [
 
 
 def _drawn_count(quiz: Quiz) -> int:
+    by_diff = (
+        int(quiz.easy_count or 0)
+        + int(quiz.medium_count or 0)
+        + int(quiz.hard_count or 0)
+    )
+    if by_diff > 0:
+        return min(by_diff, len(quiz.questions)) if quiz.questions else by_diff
     if quiz.questions_count and quiz.questions_count > 0:
         return (
             min(quiz.questions_count, len(quiz.questions))

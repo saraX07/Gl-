@@ -41,18 +41,19 @@ client = TestClient(app)
 
 
 def _register(full_name: str, email: str, role: str) -> dict[str, str]:
-    res = client.post(
-        "/api/auth/register",
-        json={
-            "full_name": full_name,
-            "email": email,
-            "password": "password123",
-            "role": role,
-        },
-    )
+    payload = {
+        "full_name": full_name,
+        "email": email,
+        "password": "password123",
+        "role": role,
+    }
+    if role == "teacher":
+        payload["secret_code"] = "quizArena2026"
+    res = client.post("/api/auth/register", json=payload)
     assert res.status_code == 201
-    token = res.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    data = res.json()
+    assert data["user"]["role"] == role
+    return {"Authorization": f"Bearer {data['access_token']}"}
 
 
 def _create_published_quiz(teacher_headers: dict[str, str]) -> str:
@@ -69,6 +70,7 @@ def _create_published_quiz(teacher_headers: dict[str, str]) -> str:
                 {
                     "prompt": "Combien de couches OSI ?",
                     "difficulty": "EASY",
+                    "explanation": "Le modèle OSI comporte 7 couches.",
                     "choices": [
                         {"label": "5", "is_correct": False},
                         {"label": "7", "is_correct": True},
@@ -136,8 +138,15 @@ def test_student_endpoints_require_auth_and_student_role():
 
 def test_full_student_workflow_uuid_signed_penalty_save_restore():
     teacher_headers = _register("Dr Karim Haddad", "karim.s@univ.dz", "teacher")
-    student1_headers = _register("Sara Benali", "sara.s@univ.dz", "student")
-    student2_headers = _register("Anis Merabet", "anis.s@univ.dz", "student")
+    _register("Sara Benali", "sara.s@estin.dz", "student")
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "sara.s@estin.dz", "password": "password123"},
+    )
+    assert login_res.status_code == 200
+    assert login_res.json()["user"]["role"] == "student"
+    student1_headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+    student2_headers = _register("Anis Merabet", "anis.s@estin.dz", "student")
 
     quiz_id = _create_published_quiz(teacher_headers)
 
@@ -267,6 +276,7 @@ def test_full_student_workflow_uuid_signed_penalty_save_restore():
     assert submit.status_code == 200
     sub_data = submit.json()
     assert sub_data["results_available"] is True
+    assert sub_data["status"] == "completed"
     assert sub_data["score"] == 1.5
     assert sub_data["max_score"] == 6.0
     assert sub_data["correct_count"] == 1
@@ -275,6 +285,8 @@ def test_full_student_workflow_uuid_signed_penalty_save_restore():
     assert sub_data["points_wrong"] == -0.5
     assert sub_data["points_unanswered"] == 0.0
     assert len(sub_data["corrections"]) == 3
+    osi_corr = next(c for c in sub_data["corrections"] if "OSI" in c["prompt"])
+    assert osi_corr["explanation"] == "Le modèle OSI comporte 7 couches."
 
     # Interdit de sauvegarder après soumission
     assert (
@@ -296,7 +308,7 @@ def test_full_student_workflow_uuid_signed_penalty_save_restore():
 
 def test_save_answer_rejected_when_attempt_expired():
     teacher_headers = _register("Prof Exp", "prof.exp@univ.dz", "teacher")
-    student_headers = _register("Etud Exp", "etud.exp@univ.dz", "student")
+    student_headers = _register("Etud Exp", "etud.exp@estin.dz", "student")
     quiz_id = _create_published_quiz(teacher_headers)
 
     started = client.post(f"/api/quizzes/{quiz_id}/start", headers=student_headers)
@@ -324,3 +336,130 @@ def test_save_answer_rejected_when_attempt_expired():
     assert fetched.status_code == 200
     assert fetched.json()["status"] == AttemptStatus.EXPIRED.value
     assert fetched.json()["questions"] == []
+
+
+def test_scoring_uses_per_question_points_and_signed_penalty():
+    teacher_headers = _register("Prof Points", "prof.pts@univ.dz", "teacher")
+    student1_headers = _register("Student One", "s1.pts@estin.dz", "student")
+    student2_headers = _register("Student Two", "s2.pts@estin.dz", "student")
+
+    q_res = client.post(
+        "/api/quizzes",
+        headers=teacher_headers,
+        json={
+            "title": "Barème Mixte",
+            "description": "Questions à points différents",
+            "duration_minutes": 15,
+            "points_correct": 2.0,
+            "points_wrong": -0.5,
+            "questions": [
+                {
+                    "prompt": "Q1 (3.5 pts)",
+                    "difficulty": "EASY",
+                    "points": 3.5,
+                    "choices": [
+                        {"label": "OK1", "is_correct": True},
+                        {"label": "KO1", "is_correct": False},
+                    ],
+                },
+                {
+                    "prompt": "Q2 (2.5 pts)",
+                    "difficulty": "MEDIUM",
+                    "points": 2.5,
+                    "choices": [
+                        {"label": "OK2", "is_correct": True},
+                        {"label": "KO2", "is_correct": False},
+                    ],
+                },
+                {
+                    "prompt": "Q3 (4.0 pts)",
+                    "difficulty": "HARD",
+                    "points": 4.0,
+                    "choices": [
+                        {"label": "OK3", "is_correct": True},
+                        {"label": "KO3", "is_correct": False},
+                    ],
+                },
+            ],
+        },
+    )
+    assert q_res.status_code == 201
+    quiz_data = q_res.json()
+    quiz_id = quiz_data["id"]
+    assert quiz_data["total_points"] == 10.0
+
+    assert (
+        client.patch(
+            f"/api/quizzes/{quiz_id}/publish",
+            headers=teacher_headers,
+            json={"is_published": True},
+        ).status_code
+        == 200
+    )
+
+    # Étudiant 1 : Q1 bonne (+3.5), Q2 fausse (-0.5), Q3 sans réponse (0.0) => 3.0 / 10.0 (30.0%)
+    s1_start = client.post(f"/api/quizzes/{quiz_id}/start", headers=student1_headers).json()
+    q1 = next(q for q in s1_start["questions"] if "Q1" in q["prompt"])
+    q2 = next(q for q in s1_start["questions"] if "Q2" in q["prompt"])
+    ok1 = next(c for c in q1["choices"] if c["label"] == "OK1")["id"]
+    ko2 = next(c for c in q2["choices"] if c["label"] == "KO2")["id"]
+
+    s1_sub = client.post(
+        f"/api/attempts/{s1_start['attempt_id']}/submit",
+        headers=student1_headers,
+        json={
+            "answers": [
+                {"question_id": q1["id"], "selected_choice_id": ok1},
+                {"question_id": q2["id"], "selected_choice_id": ko2},
+            ]
+        },
+    )
+    assert s1_sub.status_code == 200
+    s1_res = s1_sub.json()
+    assert s1_res["score"] == 3.0
+    assert s1_res["max_score"] == quiz_data["total_points"] == 10.0
+    assert s1_res["success_percentage"] == 30.0
+    assert s1_res["correct_count"] == 1
+    assert s1_res["wrong_count"] == 1
+    assert s1_res["blank_count"] == 1
+    corr_by_prompt = {c["prompt"]: c for c in s1_res["corrections"]}
+    assert corr_by_prompt["Q1 (3.5 pts)"]["points_awarded"] == 3.5
+    assert corr_by_prompt["Q2 (2.5 pts)"]["points_awarded"] == -0.5
+    assert corr_by_prompt["Q3 (4.0 pts)"]["points_awarded"] == 0.0
+
+    # Étudiant 2 : tout bon (3.5 + 2.5 + 4.0) => 10.0 / 10.0 (100.0%)
+    s2_start = client.post(f"/api/quizzes/{quiz_id}/start", headers=student2_headers).json()
+    s2_answers = []
+    for q in s2_start["questions"]:
+        ok_choice = next(c for c in q["choices"] if c["label"].startswith("OK"))
+        s2_answers.append({"question_id": q["id"], "selected_choice_id": ok_choice["id"]})
+
+    s2_sub = client.post(
+        f"/api/attempts/{s2_start['attempt_id']}/submit",
+        headers=student2_headers,
+        json={"answers": s2_answers},
+    )
+    assert s2_sub.status_code == 200
+    s2_res = s2_sub.json()
+    assert s2_res["score"] == 10.0
+    assert s2_res["max_score"] == 10.0
+    assert s2_res["success_percentage"] == 100.0
+
+    # Historique étudiant 1
+    my_attempts = client.get("/api/attempts/me", headers=student1_headers).json()
+    assert my_attempts[0]["score"] == 3.0
+    assert my_attempts[0]["max_score"] == 10.0
+    assert my_attempts[0]["percentage"] == 30.0
+    assert my_attempts[0]["rank"] == 2
+
+    # Leaderboard : même barème et même classement
+    lb = client.get(f"/api/quizzes/{quiz_id}/leaderboard", headers=student1_headers).json()
+    assert lb["entries"][0]["student_name"] == "Student Two"
+    assert lb["entries"][0]["score"] == 10.0
+    assert lb["entries"][0]["max_score"] == 10.0
+    assert lb["entries"][0]["percentage"] == 100.0
+    assert lb["entries"][1]["student_name"] == "Student One"
+    assert lb["entries"][1]["score"] == 3.0
+    assert lb["entries"][1]["max_score"] == 10.0
+    assert lb["entries"][1]["percentage"] == 30.0
+

@@ -50,7 +50,7 @@ def _normalize_difficulty_str(raw: str | None) -> str:
 
 def _normalize_status(raw: str | None) -> AttemptStatus:
     val = (raw or AttemptStatus.IN_PROGRESS.value).strip().lower()
-    if val == AttemptStatus.SUBMITTED.value:
+    if val in (AttemptStatus.SUBMITTED.value, "submitted"):
         return AttemptStatus.SUBMITTED
     if val == AttemptStatus.EXPIRED.value:
         return AttemptStatus.EXPIRED
@@ -123,7 +123,15 @@ def select_random_questions_by_difficulty(
 
 
 def select_quiz_questions(quiz: Quiz) -> list[Question]:
-    """Sélectionne les questions d'une tentative selon quizzes.questions_count."""
+    """Sélectionne les questions selon easy/medium/hard_count ou questions_count."""
+    easy = int(quiz.easy_count or 0)
+    medium = int(quiz.medium_count or 0)
+    hard = int(quiz.hard_count or 0)
+    if easy + medium + hard > 0:
+        return select_random_questions_by_difficulty(
+            list(quiz.questions), easy, medium, hard
+        )
+
     pool = list(quiz.questions)
     random.shuffle(pool)
     target = quiz.questions_count
@@ -157,8 +165,18 @@ def calculate_weighted_score(
     return round(raw, 2)
 
 
+def _question_points(question: Question, quiz: Quiz) -> float:
+    """Points d'une question, aligné sur la formule Enseignant (fallback quiz.points_correct)."""
+    if question.points is not None:
+        return float(question.points)
+    return float(quiz.points_correct if quiz.points_correct is not None else 2.0)
+
+
 def _compute_max_score(attempt: Attempt, quiz: Quiz) -> float:
-    return round(len(attempt.attempt_questions) * float(quiz.points_correct or 0.0), 2)
+    return round(
+        sum(_question_points(aq.question, quiz) for aq in attempt.attempt_questions),
+        2,
+    )
 
 
 def _saved_answers_list(attempt: Attempt) -> list[SavedAnswerOut]:
@@ -488,11 +506,11 @@ def submit_attempt(
     for submitted in data.answers:
         effective_map[submitted.question_id] = submitted.selected_choice_id
 
-    points_correct = float(quiz.points_correct or 0.0)
     wrong_deduction = _wrong_deduction(quiz.points_wrong)
 
     correct_count = 0
     wrong_count = 0
+    total_score = 0.0
 
     for aq in attempt.attempt_questions:
         q = aq.question
@@ -507,13 +525,15 @@ def submit_attempt(
         elif selected_id == correct_choice_id:
             correct_count += 1
             is_correct = True
-            awarded = points_correct
+            awarded = _question_points(q, quiz)
             stored_choice_id = selected_id
         else:
             wrong_count += 1
             is_correct = False
             awarded = -wrong_deduction
             stored_choice_id = selected_id
+
+        total_score += awarded
 
         if aq.answer is not None:
             aq.answer.choice_id = stored_choice_id
@@ -531,9 +551,7 @@ def submit_attempt(
 
     attempt.status = AttemptStatus.SUBMITTED.value
     attempt.submitted_at = now
-    attempt.score = calculate_weighted_score(
-        correct_count, wrong_count, points_correct, float(quiz.points_wrong or 0.0)
-    )
+    attempt.score = round(total_score, 2)
 
     db.commit()
     return _build_attempt_result(db, attempt.id)
@@ -639,7 +657,7 @@ def _build_attempt_result(db: Session, attempt_id: UUID) -> AttemptResultOut:
                     else None,
                     is_correct=bool(ans and ans.is_correct),
                     points_awarded=float(ans.points_earned or 0.0) if ans else 0.0,
-                    explanation=None,
+                    explanation=q.explanation,
                 )
             )
 
@@ -655,9 +673,7 @@ def _build_attempt_result(db: Session, attempt_id: UUID) -> AttemptResultOut:
     max_score = _compute_max_score(attempt, quiz)
     score_val = round(float(attempt.score or 0.0), 2) if is_submitted else 0.0
     success_percentage = (
-        round((correct_count / total_questions) * 100, 1)
-        if is_submitted and total_questions > 0
-        else 0.0
+        _compute_percentage(score_val, max_score) if is_submitted else 0.0
     )
 
     rank, total_participants = _rank_for_quiz(db, quiz.id, attempt.id)
@@ -722,7 +738,9 @@ def list_student_attempts(
         db.query(Attempt)
         .options(
             selectinload(Attempt.quiz),
-            selectinload(Attempt.attempt_questions),
+            selectinload(Attempt.attempt_questions).selectinload(
+                AttemptQuestion.question
+            ),
         )
         .filter(
             Attempt.student_id == student_id,
@@ -764,7 +782,9 @@ def get_quiz_leaderboard(db: Session, quiz_id: UUID) -> QuizLeaderboardOut:
         db.query(Attempt)
         .options(
             selectinload(Attempt.student),
-            selectinload(Attempt.attempt_questions),
+            selectinload(Attempt.attempt_questions).selectinload(
+                AttemptQuestion.question
+            ),
         )
         .filter(
             Attempt.quiz_id == quiz_id,

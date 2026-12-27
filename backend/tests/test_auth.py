@@ -5,11 +5,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.database import Base, get_db
-from app.main import app
-from app.security import hash_password, verify_password
-
 os.environ.setdefault("TEACHER_SECRET_CODE", "quizArena2026")
+os.environ.setdefault("JWT_SECRET_KEY", "quizArena2026")
+
+from app.database import Base, get_db  # noqa: E402
+from app.main import app  # noqa: E402
+from app.security import hash_password, verify_password  # noqa: E402
 
 SQLALCHEMY_TEST_URL = "sqlite:///./test_auth.db"
 engine = create_engine(SQLALCHEMY_TEST_URL, connect_args={"check_same_thread": False})
@@ -91,13 +92,26 @@ def test_student_requires_estin_email():
         },
     )
     assert ok.status_code == 201
+    assert ok.json()["user"]["role"] == "student"
 
-    # Connexion étudiant sans code secret autorisée
+    # Connexion étudiant sans code secret autorisée et rôle reconnu comme "student"
     login_ok = client.post(
         "/api/auth/login",
         json={"email": "ali@estin.dz", "password": "password123"},
     )
     assert login_ok.status_code == 200
+    login_data = login_ok.json()
+    assert login_data["user"]["role"] == "student"
+    assert login_data["user"]["email"] == "ali@estin.dz"
+    assert login_data["access_token"]
+
+    me = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {login_data['access_token']}"},
+    )
+    assert me.status_code == 200
+    assert me.json()["role"] == "student"
+    assert me.json()["email"] == "ali@estin.dz"
 
 
 def test_teacher_login_requires_secret_code():

@@ -66,7 +66,7 @@ export default function AttemptResultPage() {
   const normalizedStatus = (result?.status || "").toLowerCase();
   const isConfirmedSubmitted =
     result &&
-    normalizedStatus === "submitted" &&
+    (normalizedStatus === "completed" || normalizedStatus === "submitted") &&
     result.results_available !== false;
 
   const percent = result?.success_percentage ?? 0;

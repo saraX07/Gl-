@@ -4,6 +4,7 @@ from enum import Enum
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
@@ -20,7 +21,7 @@ from app.database import Base
 
 class AttemptStatus(str, Enum):
     IN_PROGRESS = "in_progress"
-    SUBMITTED = "submitted"
+    SUBMITTED = "completed"
     EXPIRED = "expired"
 
 
@@ -28,6 +29,12 @@ class Attempt(Base):
     """Modèle aligné sur la table Supabase public.attempts (clés UUID)."""
 
     __tablename__ = "attempts"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('in_progress', 'completed', 'expired')",
+            name="attempts_status_check",
+        ),
+    )
 
     id = Column(
         Uuid(as_uuid=True),

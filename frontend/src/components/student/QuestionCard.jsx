@@ -55,7 +55,10 @@ export default function QuestionCard({
 
         <div className="qa-choices-grid">
           {question.choices.map((choice, idx) => {
-            const isSelected = selectedChoiceId === choice.id;
+            const isSelected =
+              selectedChoiceId !== undefined &&
+              selectedChoiceId !== null &&
+              String(selectedChoiceId) === String(choice.id);
             const inputId = `q-${question.id}-choice-${choice.id}`;
             return (
               <label

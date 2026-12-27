@@ -26,7 +26,9 @@ studentHttp.interceptors.response.use(
     const status = error.response?.status;
     const data = error.response?.data;
 
-    if (error.response) {
+    if (error.code === "ECONNABORTED") {
+      message = "Le serveur met trop de temps à répondre. Veuillez réessayer.";
+    } else if (error.response) {
       if (status === 401) {
         message =
           "Votre session a expiré ou vous n'êtes pas authentifié(e). Veuillez vous reconnecter.";
