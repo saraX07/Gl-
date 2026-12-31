@@ -84,7 +84,9 @@ class AttemptQuestion(Base):
     __tablename__ = "attempt_questions"
     __table_args__ = (
         UniqueConstraint(
-            "attempt_id", "question_id", name="attempt_questions_attempt_id_question_id_key"
+            "attempt_id",
+            "question_id",
+            name="attempt_questions_attempt_id_question_id_key",
         ),
         UniqueConstraint(
             "attempt_id",

@@ -25,7 +25,10 @@ EXPECTED_TABLES = (
 
 
 def main() -> int:
-    if "USER:PASSWORD@HOST" in DATABASE_URL or "[YOUR-DATABASE-PASSWORD]" in DATABASE_URL:
+    if (
+        "USER:PASSWORD@HOST" in DATABASE_URL
+        or "[YOUR-DATABASE-PASSWORD]" in DATABASE_URL
+    ):
         print(
             "[ERREUR] backend/.env contient encore le mot de passe d'exemple pour DATABASE_URL.\n"
             "Remplacez [YOUR-DATABASE-PASSWORD] (sans les crochets) par votre vrai mot de passe Supabase."
@@ -55,7 +58,9 @@ def main() -> int:
     has_issues = False
     for table_name in EXPECTED_TABLES:
         if table_name not in db_tables:
-            print(f"   [MANQUANTE] Table '{table_name}' absente dans Supabase (public).")
+            print(
+                f"   [MANQUANTE] Table '{table_name}' absente dans Supabase (public)."
+            )
             has_issues = True
             continue
 
@@ -74,9 +79,13 @@ def main() -> int:
             has_issues = True
             print(f"   [ÉCART] '{table_name}' :")
             if missing:
-                print(f"      - Colonnes attendues par SQLAlchemy mais absentes en BDD : {missing}")
+                print(
+                    f"      - Colonnes attendues par SQLAlchemy mais absentes en BDD : {missing}"
+                )
             if extra:
-                print(f"      - Colonnes présentes en BDD mais non déclarées dans le modèle : {extra}")
+                print(
+                    f"      - Colonnes présentes en BDD mais non déclarées dans le modèle : {extra}"
+                )
 
         for col_name in sorted(set(model_cols) & set(db_cols)):
             db_col = db_cols[col_name]
@@ -91,12 +100,12 @@ def main() -> int:
             print(f"        · {col_name} : BDD={db_type} | Modèle={model_type}")
 
     if has_issues:
-        print(
-            "\nDes écarts ont été détectés. Aucune modification n'a été effectuée."
-        )
+        print("\nDes écarts ont été détectés. Aucune modification n'a été effectuée.")
         return 2
 
-    print("\nTout est prêt : les 7 tables Supabase correspondent aux modèles SQLAlchemy.")
+    print(
+        "\nTout est prêt : les 7 tables Supabase correspondent aux modèles SQLAlchemy."
+    )
     return 0
 
 

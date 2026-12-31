@@ -80,7 +80,11 @@ def validate_draw_counts(
 
 def _drawn_count(quiz: Quiz) -> int:
     if quiz.questions_count and quiz.questions_count > 0:
-        return min(quiz.questions_count, len(quiz.questions)) if quiz.questions else quiz.questions_count
+        return (
+            min(quiz.questions_count, len(quiz.questions))
+            if quiz.questions
+            else quiz.questions_count
+        )
     return len(quiz.questions)
 
 
@@ -120,12 +124,16 @@ def _to_summary(quiz: Quiz, participants_count: int) -> QuizSummaryOut:
     )
 
 
-def _to_teacher_question(question: Question, default_points: float = 2.0) -> QuestionTeacherOut:
+def _to_teacher_question(
+    question: Question, default_points: float = 2.0
+) -> QuestionTeacherOut:
     return QuestionTeacherOut(
         id=question.id,
         prompt=question.question_text,
         difficulty=_normalize_difficulty(question.difficulty),
-        points=float(question.points if question.points is not None else default_points),
+        points=float(
+            question.points if question.points is not None else default_points
+        ),
         explanation=question.explanation,
         choices=[
             ChoiceTeacherOut(
@@ -243,12 +251,18 @@ def _replace_questions(quiz: Quiz, questions_data: list, points_correct: float) 
             )
             for c_data in q_data.choices:
                 question.choices.append(
-                    Choice(choice_text=c_data.label.strip(), is_correct=c_data.is_correct)
+                    Choice(
+                        choice_text=c_data.label.strip(), is_correct=c_data.is_correct
+                    )
                 )
             quiz.questions.append(question)
 
     for existing_q in list(quiz.questions):
-        if existing_q.id is not None and existing_q.id in existing_by_id and existing_q.id not in kept_ids:
+        if (
+            existing_q.id is not None
+            and existing_q.id in existing_by_id
+            and existing_q.id not in kept_ids
+        ):
             quiz.questions.remove(existing_q)
 
 

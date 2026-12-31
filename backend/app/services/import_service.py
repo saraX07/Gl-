@@ -95,7 +95,16 @@ def parse_dirty_csv(content: str) -> tuple[list[QuestionIn], ImportReportOut]:
 
         options = [
             row.get(col, "")
-            for col in ("choice_a", "choice_b", "choice_c", "choice_d", "a", "b", "c", "d")
+            for col in (
+                "choice_a",
+                "choice_b",
+                "choice_c",
+                "choice_d",
+                "a",
+                "b",
+                "c",
+                "d",
+            )
             if row.get(col, "")
         ]
 
@@ -147,7 +156,9 @@ def parse_dirty_csv(content: str) -> tuple[list[QuestionIn], ImportReportOut]:
             ChoiceIn(label=opt, is_correct=(idx == correct_idx))
             for idx, opt in enumerate(options)
         ]
-        explanation = (row.get("explanation") or row.get("explication") or "").strip() or None
+        explanation = (
+            row.get("explanation") or row.get("explication") or ""
+        ).strip() or None
         points_raw = (row.get("points") or row.get("score") or "").strip()
         points_val: float | None = None
         if points_raw:
@@ -284,7 +295,8 @@ def parse_dirty_json(content: str) -> tuple[list[QuestionIn], ImportReportOut]:
             continue
 
         explanation = (
-            str(item.get("explanation") or item.get("explication") or "").strip() or None
+            str(item.get("explanation") or item.get("explication") or "").strip()
+            or None
         )
         points_raw = item.get("points")
         points_val: float | None = None

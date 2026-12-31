@@ -79,7 +79,12 @@ def run_seed() -> None:
             (
                 "Quel équipement fonctionne principalement au niveau de la couche 2 (Liaison) ?",
                 DifficultyLevel.EASY,
-                [("Switch", True), ("Routeur", False), ("Passerelle", False), ("Pare-feu applicatif", False)],
+                [
+                    ("Switch", True),
+                    ("Routeur", False),
+                    ("Passerelle", False),
+                    ("Pare-feu applicatif", False),
+                ],
                 "Le switch (commutateur) commute les trames à partir des adresses MAC en couche 2.",
             ),
             (
@@ -103,7 +108,12 @@ def run_seed() -> None:
             (
                 "Quelle est la taille d'une adresse IPv6 ?",
                 DifficultyLevel.HARD,
-                [("32 bits", False), ("64 bits", False), ("256 bits", False), ("128 bits", True)],
+                [
+                    ("32 bits", False),
+                    ("64 bits", False),
+                    ("256 bits", False),
+                    ("128 bits", True),
+                ],
                 "Une adresse IPv6 est codée sur 128 bits (16 octets), contre 32 bits pour IPv4.",
             ),
             (

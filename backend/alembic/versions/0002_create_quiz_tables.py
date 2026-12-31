@@ -100,8 +100,12 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_attempt_questions_id", "attempt_questions", ["id"])
-    op.create_index("ix_attempt_questions_attempt_id", "attempt_questions", ["attempt_id"])
-    op.create_index("ix_attempt_questions_question_id", "attempt_questions", ["question_id"])
+    op.create_index(
+        "ix_attempt_questions_attempt_id", "attempt_questions", ["attempt_id"]
+    )
+    op.create_index(
+        "ix_attempt_questions_question_id", "attempt_questions", ["question_id"]
+    )
 
     op.create_table(
         "attempt_answers",
@@ -113,12 +117,16 @@ def upgrade() -> None:
         sa.Column("points_awarded", sa.Float(), nullable=False),
         sa.ForeignKeyConstraint(["attempt_id"], ["attempts.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["question_id"], ["questions.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["selected_choice_id"], ["choices.id"], ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(
+            ["selected_choice_id"], ["choices.id"], ondelete="SET NULL"
+        ),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_attempt_answers_id", "attempt_answers", ["id"])
     op.create_index("ix_attempt_answers_attempt_id", "attempt_answers", ["attempt_id"])
-    op.create_index("ix_attempt_answers_question_id", "attempt_answers", ["question_id"])
+    op.create_index(
+        "ix_attempt_answers_question_id", "attempt_answers", ["question_id"]
+    )
 
 
 def downgrade() -> None:

@@ -218,7 +218,9 @@ def start_attempt(db: Session, quiz_id: UUID, student_id: UUID) -> StartAttemptO
             selectinload(Attempt.attempt_questions)
             .selectinload(AttemptQuestion.question)
             .selectinload(Question.choices),
-            selectinload(Attempt.attempt_questions).selectinload(AttemptQuestion.answer),
+            selectinload(Attempt.attempt_questions).selectinload(
+                AttemptQuestion.answer
+            ),
         )
         .filter(
             Attempt.quiz_id == quiz_id,
@@ -302,7 +304,9 @@ def get_active_attempt(
             selectinload(Attempt.attempt_questions)
             .selectinload(AttemptQuestion.question)
             .selectinload(Question.choices),
-            selectinload(Attempt.attempt_questions).selectinload(AttemptQuestion.answer),
+            selectinload(Attempt.attempt_questions).selectinload(
+                AttemptQuestion.answer
+            ),
         )
         .filter(Attempt.id == attempt_id)
         .first()
@@ -375,7 +379,9 @@ def save_attempt_answer(
             selectinload(Attempt.attempt_questions)
             .selectinload(AttemptQuestion.question)
             .selectinload(Question.choices),
-            selectinload(Attempt.attempt_questions).selectinload(AttemptQuestion.answer),
+            selectinload(Attempt.attempt_questions).selectinload(
+                AttemptQuestion.answer
+            ),
         )
         .filter(Attempt.id == attempt_id)
         .first()
@@ -411,7 +417,11 @@ def save_attempt_answer(
         )
 
     aq = next(
-        (item for item in attempt.attempt_questions if item.question_id == data.question_id),
+        (
+            item
+            for item in attempt.attempt_questions
+            if item.question_id == data.question_id
+        ),
         None,
     )
     if aq is None:
@@ -461,7 +471,9 @@ def submit_attempt(
             selectinload(Attempt.attempt_questions)
             .selectinload(AttemptQuestion.question)
             .selectinload(Question.choices),
-            selectinload(Attempt.attempt_questions).selectinload(AttemptQuestion.answer),
+            selectinload(Attempt.attempt_questions).selectinload(
+                AttemptQuestion.answer
+            ),
         )
         .filter(Attempt.id == attempt_id)
         .first()
@@ -557,7 +569,9 @@ def submit_attempt(
     return _build_attempt_result(db, attempt.id)
 
 
-def _rank_for_quiz(db: Session, quiz_id: UUID, attempt_id: UUID) -> tuple[int | None, int]:
+def _rank_for_quiz(
+    db: Session, quiz_id: UUID, attempt_id: UUID
+) -> tuple[int | None, int]:
     submitted = (
         db.query(Attempt)
         .filter(
@@ -570,13 +584,15 @@ def _rank_for_quiz(db: Session, quiz_id: UUID, attempt_id: UUID) -> tuple[int | 
         submitted,
         key=lambda a: (
             -float(a.score or 0.0),
-            int(
-                (
-                    _ensure_utc(a.submitted_at) - _ensure_utc(a.started_at)
-                ).total_seconds()
-            )
-            if a.submitted_at
-            else 10**9,
+            (
+                int(
+                    (
+                        _ensure_utc(a.submitted_at) - _ensure_utc(a.started_at)
+                    ).total_seconds()
+                )
+                if a.submitted_at
+                else 10**9
+            ),
         ),
     )
     for idx, item in enumerate(sorted_attempts, start=1):
@@ -593,7 +609,9 @@ def _build_attempt_result(db: Session, attempt_id: UUID) -> AttemptResultOut:
             selectinload(Attempt.attempt_questions)
             .selectinload(AttemptQuestion.question)
             .selectinload(Question.choices),
-            selectinload(Attempt.attempt_questions).selectinload(AttemptQuestion.answer),
+            selectinload(Attempt.attempt_questions).selectinload(
+                AttemptQuestion.answer
+            ),
         )
         .filter(Attempt.id == attempt_id)
         .first()
@@ -648,13 +666,13 @@ def _build_attempt_result(db: Session, attempt_id: UUID) -> AttemptResultOut:
                     prompt=q.question_text,
                     difficulty=diff,
                     selected_choice_id=selected_id,
-                    selected_choice_label=selected_choice.choice_text
-                    if selected_choice
-                    else None,
+                    selected_choice_label=(
+                        selected_choice.choice_text if selected_choice else None
+                    ),
                     correct_choice_id=correct_choice.id if correct_choice else None,
-                    correct_choice_label=correct_choice.choice_text
-                    if correct_choice
-                    else None,
+                    correct_choice_label=(
+                        correct_choice.choice_text if correct_choice else None
+                    ),
                     is_correct=bool(ans and ans.is_correct),
                     points_awarded=float(ans.points_earned or 0.0) if ans else 0.0,
                     explanation=q.explanation,
@@ -719,9 +737,8 @@ def get_attempt_result(
 
     is_owner_student = attempt.student_id == current_user.id
     is_quiz_teacher = (
-        (current_user.role or "").lower() == UserRole.TEACHER.value
-        and attempt.quiz.teacher_id == current_user.id
-    )
+        current_user.role or ""
+    ).lower() == UserRole.TEACHER.value and attempt.quiz.teacher_id == current_user.id
     if not (is_owner_student or is_quiz_teacher):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -805,13 +822,15 @@ def get_quiz_leaderboard(db: Session, quiz_id: UUID) -> QuizLeaderboardOut:
         best_by_student.values(),
         key=lambda a: (
             -float(a.score or 0.0),
-            int(
-                (
-                    _ensure_utc(a.submitted_at) - _ensure_utc(a.started_at)
-                ).total_seconds()
-            )
-            if a.submitted_at
-            else 10**9,
+            (
+                int(
+                    (
+                        _ensure_utc(a.submitted_at) - _ensure_utc(a.started_at)
+                    ).total_seconds()
+                )
+                if a.submitted_at
+                else 10**9
+            ),
         ),
     )
 

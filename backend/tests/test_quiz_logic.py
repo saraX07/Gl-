@@ -69,11 +69,36 @@ def test_is_submission_on_time_respects_grace_margin():
 def test_select_random_questions_by_difficulty():
     qid = uuid.uuid4()
     bank = [
-        Question(id=uuid.uuid4(), quiz_id=qid, question_text="E1", difficulty=DifficultyLevel.EASY.value),
-        Question(id=uuid.uuid4(), quiz_id=qid, question_text="E2", difficulty=DifficultyLevel.EASY.value),
-        Question(id=uuid.uuid4(), quiz_id=qid, question_text="M1", difficulty=DifficultyLevel.MEDIUM.value),
-        Question(id=uuid.uuid4(), quiz_id=qid, question_text="H1", difficulty=DifficultyLevel.HARD.value),
-        Question(id=uuid.uuid4(), quiz_id=qid, question_text="H2", difficulty=DifficultyLevel.HARD.value),
+        Question(
+            id=uuid.uuid4(),
+            quiz_id=qid,
+            question_text="E1",
+            difficulty=DifficultyLevel.EASY.value,
+        ),
+        Question(
+            id=uuid.uuid4(),
+            quiz_id=qid,
+            question_text="E2",
+            difficulty=DifficultyLevel.EASY.value,
+        ),
+        Question(
+            id=uuid.uuid4(),
+            quiz_id=qid,
+            question_text="M1",
+            difficulty=DifficultyLevel.MEDIUM.value,
+        ),
+        Question(
+            id=uuid.uuid4(),
+            quiz_id=qid,
+            question_text="H1",
+            difficulty=DifficultyLevel.HARD.value,
+        ),
+        Question(
+            id=uuid.uuid4(),
+            quiz_id=qid,
+            question_text="H2",
+            difficulty=DifficultyLevel.HARD.value,
+        ),
     ]
     selected = select_random_questions_by_difficulty(bank, 1, 1, 1)
     assert len(selected) == 3

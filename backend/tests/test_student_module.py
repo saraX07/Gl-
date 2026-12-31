@@ -133,7 +133,9 @@ def test_student_endpoints_require_auth_and_student_role():
                 else None
             ),
         )
-        assert teacher.status_code == 403, f"{method} {path} should return 403 for teacher"
+        assert (
+            teacher.status_code == 403
+        ), f"{method} {path} should return 403 for teacher"
 
 
 def test_full_student_workflow_uuid_signed_penalty_save_restore():
@@ -251,7 +253,9 @@ def test_full_student_workflow_uuid_signed_penalty_save_restore():
     try:
         rows = (
             db.query(AttemptAnswer)
-            .join(AttemptQuestion, AttemptAnswer.attempt_question_id == AttemptQuestion.id)
+            .join(
+                AttemptQuestion, AttemptAnswer.attempt_question_id == AttemptQuestion.id
+            )
             .filter(AttemptQuestion.attempt_id == uuid.UUID(attempt_id))
             .all()
         )
@@ -398,7 +402,9 @@ def test_scoring_uses_per_question_points_and_signed_penalty():
     )
 
     # Étudiant 1 : Q1 bonne (+3.5), Q2 fausse (-0.5), Q3 sans réponse (0.0) => 3.0 / 10.0 (30.0%)
-    s1_start = client.post(f"/api/quizzes/{quiz_id}/start", headers=student1_headers).json()
+    s1_start = client.post(
+        f"/api/quizzes/{quiz_id}/start", headers=student1_headers
+    ).json()
     q1 = next(q for q in s1_start["questions"] if "Q1" in q["prompt"])
     q2 = next(q for q in s1_start["questions"] if "Q2" in q["prompt"])
     ok1 = next(c for c in q1["choices"] if c["label"] == "OK1")["id"]
@@ -428,11 +434,15 @@ def test_scoring_uses_per_question_points_and_signed_penalty():
     assert corr_by_prompt["Q3 (4.0 pts)"]["points_awarded"] == 0.0
 
     # Étudiant 2 : tout bon (3.5 + 2.5 + 4.0) => 10.0 / 10.0 (100.0%)
-    s2_start = client.post(f"/api/quizzes/{quiz_id}/start", headers=student2_headers).json()
+    s2_start = client.post(
+        f"/api/quizzes/{quiz_id}/start", headers=student2_headers
+    ).json()
     s2_answers = []
     for q in s2_start["questions"]:
         ok_choice = next(c for c in q["choices"] if c["label"].startswith("OK"))
-        s2_answers.append({"question_id": q["id"], "selected_choice_id": ok_choice["id"]})
+        s2_answers.append(
+            {"question_id": q["id"], "selected_choice_id": ok_choice["id"]}
+        )
 
     s2_sub = client.post(
         f"/api/attempts/{s2_start['attempt_id']}/submit",
@@ -453,7 +463,9 @@ def test_scoring_uses_per_question_points_and_signed_penalty():
     assert my_attempts[0]["rank"] == 2
 
     # Leaderboard : même barème et même classement
-    lb = client.get(f"/api/quizzes/{quiz_id}/leaderboard", headers=student1_headers).json()
+    lb = client.get(
+        f"/api/quizzes/{quiz_id}/leaderboard", headers=student1_headers
+    ).json()
     assert lb["entries"][0]["student_name"] == "Student Two"
     assert lb["entries"][0]["score"] == 10.0
     assert lb["entries"][0]["max_score"] == 10.0
@@ -462,4 +474,3 @@ def test_scoring_uses_per_question_points_and_signed_penalty():
     assert lb["entries"][1]["score"] == 3.0
     assert lb["entries"][1]["max_score"] == 10.0
     assert lb["entries"][1]["percentage"] == 30.0
-

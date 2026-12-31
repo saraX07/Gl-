@@ -136,9 +136,7 @@ def list_student_quizzes(db: Session, student_id: UUID) -> list[StudentQuizOut]:
         .order_by(Quiz.created_at.desc())
         .all()
     )
-    student_attempts = (
-        db.query(Attempt).filter(Attempt.student_id == student_id).all()
-    )
+    student_attempts = db.query(Attempt).filter(Attempt.student_id == student_id).all()
     participants_map = _participants_count_by_quiz(db, [q.id for q in quizzes])
     now = datetime.now(timezone.utc)
 

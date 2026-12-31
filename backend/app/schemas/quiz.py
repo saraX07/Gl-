@@ -36,9 +36,7 @@ class QuestionIn(BaseModel):
     def validate_single_correct_choice(self):
         correct_count = sum(1 for c in self.choices if c.is_correct)
         if correct_count != 1:
-            raise ValueError(
-                "Chaque question doit avoir exactement une bonne réponse."
-            )
+            raise ValueError("Chaque question doit avoir exactement une bonne réponse.")
         return self
 
 
