@@ -123,8 +123,8 @@ export default function TeacherSidebar() {
             const isActive = item.matchPaths
               ? item.matchPaths.includes(location.pathname)
               : item.matchPrefix
-              ? location.pathname.includes(item.matchPrefix)
-              : location.pathname === item.to;
+                ? location.pathname.includes(item.matchPrefix)
+                : location.pathname === item.to;
             return (
               <Link
                 key={item.to}

@@ -82,7 +82,8 @@ export const DEMO_ATTEMPT_START = {
     },
     {
       id: 102,
-      prompt: "Quel protocole assure un transport fiable avec contrôle de congestion ?",
+      prompt:
+        "Quel protocole assure un transport fiable avec contrôle de congestion ?",
       difficulty: "MEDIUM",
       choices: [
         { id: 5, label: "UDP" },
@@ -201,10 +202,45 @@ export const DEMO_LEADERBOARD = {
   total_participants: 5,
   average_score: 16.4,
   entries: [
-    { rank: 1, student_id: 10, student_name: "Yasmine Boudiaf", score: 19, max_score: 20, elapsed_seconds: 540 },
-    { rank: 2, student_id: 11, student_name: "Nassim Cherif", score: 18, max_score: 20, elapsed_seconds: 610 },
-    { rank: 3, student_id: 2, student_name: "Sara Benali", score: 15.5, max_score: 20, elapsed_seconds: 702 },
-    { rank: 4, student_id: 12, student_name: "Anis Merabet", score: 15, max_score: 20, elapsed_seconds: 730 },
-    { rank: 5, student_id: 13, student_name: "Lina Messaoudi", score: 14.5, max_score: 20, elapsed_seconds: 790 },
+    {
+      rank: 1,
+      student_id: 10,
+      student_name: "Yasmine Boudiaf",
+      score: 19,
+      max_score: 20,
+      elapsed_seconds: 540,
+    },
+    {
+      rank: 2,
+      student_id: 11,
+      student_name: "Nassim Cherif",
+      score: 18,
+      max_score: 20,
+      elapsed_seconds: 610,
+    },
+    {
+      rank: 3,
+      student_id: 2,
+      student_name: "Sara Benali",
+      score: 15.5,
+      max_score: 20,
+      elapsed_seconds: 702,
+    },
+    {
+      rank: 4,
+      student_id: 12,
+      student_name: "Anis Merabet",
+      score: 15,
+      max_score: 20,
+      elapsed_seconds: 730,
+    },
+    {
+      rank: 5,
+      student_id: 13,
+      student_name: "Lina Messaoudi",
+      score: 14.5,
+      max_score: 20,
+      elapsed_seconds: 790,
+    },
   ],
 };

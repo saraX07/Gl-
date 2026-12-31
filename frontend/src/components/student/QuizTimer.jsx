@@ -53,7 +53,8 @@ export default function QuizTimer({
       initialRemainingSeconds !== null &&
       !Number.isNaN(Number(initialRemainingSeconds))
     ) {
-      deadlineMs = Date.now() + Math.max(0, Number(initialRemainingSeconds)) * 1000;
+      deadlineMs =
+        Date.now() + Math.max(0, Number(initialRemainingSeconds)) * 1000;
     } else if (expiresAt) {
       const parsed = new Date(expiresAt).getTime();
       deadlineMs = Number.isNaN(parsed) ? Date.now() : parsed;

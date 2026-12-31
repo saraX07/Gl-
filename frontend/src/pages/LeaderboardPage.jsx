@@ -49,7 +49,9 @@ export default function LeaderboardPage() {
           <div>
             <h1>🏆 Classement</h1>
             <p className="subtitle">
-              {data ? `${data.quiz_title} · ${data.total_participants} participant(s)` : ""}
+              {data
+                ? `${data.quiz_title} · ${data.total_participants} participant(s)`
+                : ""}
             </p>
           </div>
           <Link to={backPath} className="btn btn-outline">
@@ -143,7 +145,10 @@ export default function LeaderboardPage() {
                         </td>
                         <td>
                           <div className="table-student">
-                            <span className="purple-text" style={{ fontWeight: 600 }}>
+                            <span
+                              className="purple-text"
+                              style={{ fontWeight: 600 }}
+                            >
                               {getInitials(entry.student_name)}
                             </span>
                             <span>{entry.student_name}</span>

@@ -66,7 +66,9 @@ export default function AddQuestionsPage() {
           setSelectedQuizId(String(routeQuizId));
         }
       })
-      .catch((err) => setError(err.message || "Impossible de charger vos quiz."))
+      .catch((err) =>
+        setError(err.message || "Impossible de charger vos quiz.")
+      )
       .finally(() => setLoadingList(false));
   }, [routeQuizId, isRealSession]);
 
@@ -104,7 +106,8 @@ export default function AddQuestionsPage() {
         );
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message || "Impossible de charger ce quiz.");
+        if (!cancelled)
+          setError(err.message || "Impossible de charger ce quiz.");
       })
       .finally(() => {
         if (!cancelled) setLoadingDetail(false);
@@ -243,7 +246,9 @@ export default function AddQuestionsPage() {
     setErrorQuestionIndex(null);
 
     if (!quizDetail) {
-      setError("Aucun quiz sélectionné. Choisissez un quiz avant d'enregistrer.");
+      setError(
+        "Aucun quiz sélectionné. Choisissez un quiz avant d'enregistrer."
+      );
       return;
     }
 
@@ -307,23 +312,20 @@ export default function AddQuestionsPage() {
 
     setSaving(true);
     try {
-      const saved = await saveExistingQuiz(
-        quizDetail.id,
-        {
-          title: quizDetail.title,
-          description: quizDetail.description || "",
-          category: quizDetail.category || "Génie logiciel",
-          duration_minutes: quizDetail.duration_minutes || 15,
-          network_grace_seconds: quizDetail.network_grace_seconds ?? 15,
-          points_correct: quizDetail.points_correct || 2,
-          points_wrong: Math.abs(Number(quizDetail.points_wrong ?? 0.5)),
-          easy_count: quizDetail.easy_count || 0,
-          medium_count: quizDetail.medium_count || 0,
-          hard_count: quizDetail.hard_count || 0,
-          total_points: Number(totalPoints.toFixed(2)),
-          questions: formattedQuestions,
-        }
-      );
+      const saved = await saveExistingQuiz(quizDetail.id, {
+        title: quizDetail.title,
+        description: quizDetail.description || "",
+        category: quizDetail.category || "Génie logiciel",
+        duration_minutes: quizDetail.duration_minutes || 15,
+        network_grace_seconds: quizDetail.network_grace_seconds ?? 15,
+        points_correct: quizDetail.points_correct || 2,
+        points_wrong: Math.abs(Number(quizDetail.points_wrong ?? 0.5)),
+        easy_count: quizDetail.easy_count || 0,
+        medium_count: quizDetail.medium_count || 0,
+        hard_count: quizDetail.hard_count || 0,
+        total_points: Number(totalPoints.toFixed(2)),
+        questions: formattedQuestions,
+      });
 
       setQuizDetail(saved);
       const savedQuestions = (saved.questions || formattedQuestions).map(
@@ -392,7 +394,11 @@ export default function AddQuestionsPage() {
               de chaque question.
             </p>
           </div>
-          <button type="button" className="btn btn-primary" onClick={addQuestion}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={addQuestion}
+          >
             + Ajouter une question
           </button>
         </div>
@@ -406,8 +412,13 @@ export default function AddQuestionsPage() {
 
         {!loadingList && quizzes.length === 0 ? (
           <section className="empty-state-card">
-            <h2>Vous n&apos;avez pas encore créé de quiz. Créez votre premier quiz !</h2>
-            <p>Créez d&apos;abord un quiz pour pouvoir y ajouter des questions.</p>
+            <h2>
+              Vous n&apos;avez pas encore créé de quiz. Créez votre premier quiz
+              !
+            </h2>
+            <p>
+              Créez d&apos;abord un quiz pour pouvoir y ajouter des questions.
+            </p>
             <Link
               to="/teacher/quizzes/create"
               className="btn btn-primary"
@@ -466,7 +477,11 @@ export default function AddQuestionsPage() {
                 Chargement des questions du quiz...
               </div>
             ) : (
-              <form onSubmit={handleSave} noValidate className="quiz-form-stack">
+              <form
+                onSubmit={handleSave}
+                noValidate
+                className="quiz-form-stack"
+              >
                 <section className="summary-strip" style={{ marginTop: 0 }}>
                   <div>
                     <span className="muted-text">Total questions</span>
@@ -506,7 +521,9 @@ export default function AddQuestionsPage() {
                           <span className="question-num-badge">
                             Question {qIndex + 1}
                           </span>
-                          <span className={getDifficultyBadgeClass(q.difficulty)}>
+                          <span
+                            className={getDifficultyBadgeClass(q.difficulty)}
+                          >
                             {formatDifficultyLabel(q.difficulty)}
                           </span>
                           <span className="points-pill">
@@ -665,8 +682,8 @@ export default function AddQuestionsPage() {
                 )}
                 {isDirty && !error && !feedback && (
                   <div className="alert alert-info save-status-banner">
-                    💡 Modifications non enregistrées. Cliquez sur « Enregistrer »
-                    pour sauvegarder vos changements.
+                    💡 Modifications non enregistrées. Cliquez sur « Enregistrer
+                    » pour sauvegarder vos changements.
                   </div>
                 )}
 

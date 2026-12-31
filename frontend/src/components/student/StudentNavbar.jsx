@@ -8,7 +8,12 @@ function getInitials(name = "") {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export default function StudentNavbar({ title, subtitle, onMenuClick, actions }) {
+export default function StudentNavbar({
+  title,
+  subtitle,
+  onMenuClick,
+  actions,
+}) {
   const { user } = useAuth();
   const displayName = user?.full_name || "Étudiant";
 

@@ -16,10 +16,7 @@ import {
   LoadingSpinner,
   StudentLayout,
 } from "../components/student";
-import {
-  getStudentQuizDetail,
-  startQuizAttempt,
-} from "../services/studentApi";
+import { getStudentQuizDetail, startQuizAttempt } from "../services/studentApi";
 
 export default function QuizInstructionsPage() {
   const { quizId } = useParams();
@@ -99,8 +96,8 @@ export default function QuizInstructionsPage() {
                 {quiz.availability_status === "IN_PROGRESS"
                   ? "Tentative en cours"
                   : isUpcoming
-                  ? "À venir"
-                  : "Prêt à démarrer"}
+                    ? "À venir"
+                    : "Prêt à démarrer"}
               </span>
               <h2>{quiz.title}</h2>
               {quiz.description && <p>{quiz.description}</p>}
@@ -184,11 +181,14 @@ export default function QuizInstructionsPage() {
               <div>
                 <strong>Prêt(e) à commencer ?</strong>
                 <p className="muted-text">
-                  En démarrant, le chronomètre serveur sera activé immédiatement.
+                  En démarrant, le chronomètre serveur sera activé
+                  immédiatement.
                 </p>
               </div>
 
-              <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+              <div
+                style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}
+              >
                 <Link to="/student/quizzes" className="btn btn-outline">
                   Annuler
                 </Link>

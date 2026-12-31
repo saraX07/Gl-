@@ -83,9 +83,7 @@ export default function LeaderboardTable({ entries = [], currentStudentId }) {
                     </span>
                     <span className="qa-student-name-cell">
                       {entry.student_name}
-                      {isCurrent && (
-                        <span className="qa-you-pill">Vous</span>
-                      )}
+                      {isCurrent && <span className="qa-you-pill">Vous</span>}
                     </span>
                   </div>
                 </td>

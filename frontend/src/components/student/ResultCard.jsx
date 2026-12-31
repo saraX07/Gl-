@@ -17,20 +17,20 @@ export default function ResultCard({ correction, index }) {
   const statusKey = correction.is_correct
     ? "correct"
     : isBlank
-    ? "blank"
-    : "wrong";
+      ? "blank"
+      : "wrong";
 
   const statusLabel = correction.is_correct
     ? "Bonne réponse"
     : isBlank
-    ? "Sans réponse"
-    : "Réponse incorrecte";
+      ? "Sans réponse"
+      : "Réponse incorrecte";
 
   const StatusIcon = correction.is_correct
     ? CheckCircle2
     : isBlank
-    ? MinusCircle
-    : XCircle;
+      ? MinusCircle
+      : XCircle;
 
   const pointsText =
     correction.points_awarded > 0

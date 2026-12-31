@@ -56,5 +56,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Lint with ESLint
+        run: npm run lint
+
+      - name: Format check with Prettier
+        run: npm run format:check
+
       - name: Build frontend
         run: npm run build

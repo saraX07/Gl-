@@ -1,6 +1,6 @@
+import uuid
 from datetime import datetime, timezone
 from enum import Enum
-import uuid
 
 from sqlalchemy import Column, DateTime, String, Text, Uuid
 

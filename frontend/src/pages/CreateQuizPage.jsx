@@ -67,7 +67,8 @@ export default function CreateQuizPage() {
         );
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message || "Impossible de charger ce quiz.");
+        if (!cancelled)
+          setError(err.message || "Impossible de charger ce quiz.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -163,7 +164,9 @@ export default function CreateQuizPage() {
 
         <div className="dashboard-header">
           <div>
-            <h1>{isEdit ? "✏️ Modifier le quiz" : "🎯 Créer un nouveau quiz"}</h1>
+            <h1>
+              {isEdit ? "✏️ Modifier le quiz" : "🎯 Créer un nouveau quiz"}
+            </h1>
             <p className="subtitle" style={{ marginBottom: 0 }}>
               Configurez les informations générales, la catégorie, la durée et
               le barème de notation.
@@ -403,7 +406,9 @@ export default function CreateQuizPage() {
             </section>
 
             {error && (
-              <div className="alert alert-error save-status-banner">{error}</div>
+              <div className="alert alert-error save-status-banner">
+                {error}
+              </div>
             )}
 
             <div className="form-actions-bar">
@@ -426,8 +431,8 @@ export default function CreateQuizPage() {
                 {saving
                   ? "Enregistrement..."
                   : isEdit
-                  ? "Enregistrer les modifications"
-                  : "Enregistrer le quiz"}
+                    ? "Enregistrer les modifications"
+                    : "Enregistrer le quiz"}
               </button>
             </div>
           </form>

@@ -70,7 +70,11 @@ export default function StudentSidebar({ isOpen = false, onClose }) {
         aria-label="Navigation étudiante"
       >
         <div className="qa-sidebar-top-row">
-          <NavLink to="/student/dashboard" className="sidebar-brand" onClick={onClose}>
+          <NavLink
+            to="/student/dashboard"
+            className="sidebar-brand"
+            onClick={onClose}
+          >
             <span className="brand-icon">
               <BrandCapIcon />
             </span>

@@ -43,7 +43,8 @@ export default function AvailableQuizzesPage() {
     const query = search.trim().toLowerCase();
     return quizzes.filter((quiz) => {
       const quizStatus =
-        quiz.availability_status || (quiz.is_published ? "AVAILABLE" : "UPCOMING");
+        quiz.availability_status ||
+        (quiz.is_published ? "AVAILABLE" : "UPCOMING");
       const matchesStatus =
         statusFilter === "ALL" || quizStatus === statusFilter;
       const matchesSearch =

@@ -7,8 +7,9 @@ Create Date: 2026-12-19
 
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision: str = "0001_create_users"
 down_revision: Union[str, None] = None

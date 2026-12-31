@@ -28,9 +28,9 @@ export default function LandingPage() {
           <h1 className="landing-title">QuizArena</h1>
           <p className="landing-tagline">Apprenez. Jouez. Progressez ! ✨</p>
           <p className="landing-desc">
-            La plateforme d&apos;évaluations chronométrées pour les enseignants et
-            les étudiants : correction automatique côté serveur, tirage aléatoire
-            et classements en direct.
+            La plateforme d&apos;évaluations chronométrées pour les enseignants
+            et les étudiants : correction automatique côté serveur, tirage
+            aléatoire et classements en direct.
           </p>
 
           <div className="landing-cta-row">

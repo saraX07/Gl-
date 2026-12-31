@@ -98,8 +98,9 @@ export default function AttemptResultPage() {
           />
           <h2>Correction non encore disponible</h2>
           <p>
-            Les bonnes réponses et le score détaillé ne seront affichés qu&apos;une
-            fois que le serveur aura confirmé la soumission de cette tentative.
+            Les bonnes réponses et le score détaillé ne seront affichés
+            qu&apos;une fois que le serveur aura confirmé la soumission de cette
+            tentative.
           </p>
           {normalizedStatus === "in_progress" && (
             <div style={{ marginTop: "1.25rem" }}>
@@ -123,8 +124,8 @@ export default function AttemptResultPage() {
                     {percent >= 75
                       ? "Excellente performance"
                       : percent >= 50
-                      ? "Bon résultat"
-                      : "Poursuivez vos efforts"}
+                        ? "Bon résultat"
+                        : "Poursuivez vos efforts"}
                   </span>
                   <h2 style={{ fontSize: "1.6rem", marginTop: "0.45rem" }}>
                     {result.quiz_title}
@@ -207,7 +208,10 @@ export default function AttemptResultPage() {
                       {result.points_correct} pt
                     </span>
                     <strong style={{ color: "var(--success)" }}>
-                      +{(result.correct_count * result.points_correct).toFixed(2)}
+                      +
+                      {(result.correct_count * result.points_correct).toFixed(
+                        2
+                      )}
                     </strong>
                   </div>
                   <div>
@@ -238,7 +242,10 @@ export default function AttemptResultPage() {
                 <h2>Performance par difficulté</h2>
                 {Array.isArray(result.difficulty_breakdown) &&
                 result.difficulty_breakdown.length > 0 ? (
-                  <div className="difficulty-bars" style={{ marginTop: "1rem" }}>
+                  <div
+                    className="difficulty-bars"
+                    style={{ marginTop: "1rem" }}
+                  >
                     {result.difficulty_breakdown.map((item) => (
                       <ProgressBar
                         key={item.difficulty}

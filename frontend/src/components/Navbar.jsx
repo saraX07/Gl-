@@ -10,7 +10,8 @@ export default function Navbar() {
     navigate("/login");
   }
 
-  const roleLabel = user?.role?.toLowerCase() === "teacher" ? "Enseignant" : "Étudiant";
+  const roleLabel =
+    user?.role?.toLowerCase() === "teacher" ? "Enseignant" : "Étudiant";
 
   return (
     <header className="navbar">

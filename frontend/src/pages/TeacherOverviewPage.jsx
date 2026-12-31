@@ -36,7 +36,9 @@ export default function TeacherOverviewPage() {
       const data = await fetchTeacherQuizzes();
       setQuizzes(data);
     } catch (err) {
-      setError(err.message || "Impossible de charger vos quiz depuis le serveur.");
+      setError(
+        err.message || "Impossible de charger vos quiz depuis le serveur."
+      );
     } finally {
       setLoading(false);
     }
@@ -229,7 +231,10 @@ export default function TeacherOverviewPage() {
           </section>
         ) : quizzes.length === 0 ? (
           <section className="empty-state-card">
-            <h2>Vous n&apos;avez pas encore créé de quiz. Créez votre premier quiz !</h2>
+            <h2>
+              Vous n&apos;avez pas encore créé de quiz. Créez votre premier quiz
+              !
+            </h2>
             <p>
               Créez votre premier quiz pour le proposer à vos étudiants :
               catégorie, durée, barème et questions se configurent facilement.

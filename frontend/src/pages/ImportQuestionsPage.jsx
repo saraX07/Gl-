@@ -105,7 +105,10 @@ export default function ImportQuestionsPage() {
     setFeedback("");
     setImportReport(null);
     try {
-      const report = await uploadQuestionsCsvOrJson(selectedQuizId, selectedFile);
+      const report = await uploadQuestionsCsvOrJson(
+        selectedQuizId,
+        selectedFile
+      );
       setImportReport(report);
       if (report.imported_count > 0) {
         setFeedback(
@@ -130,7 +133,9 @@ export default function ImportQuestionsPage() {
       setOtdbPreview(items);
       setSelectedTempIds(items.map((item) => item.temp_id));
       if (items.length === 0) {
-        setError("Aucune question retournée par Open Trivia DB pour ce filtre.");
+        setError(
+          "Aucune question retournée par Open Trivia DB pour ce filtre."
+        );
       }
     } catch (err) {
       setError(
@@ -172,7 +177,9 @@ export default function ImportQuestionsPage() {
       setSelectedTempIds([]);
       await loadQuizzes();
     } catch (err) {
-      setError(err.message || "Erreur lors de l'ajout des questions sélectionnées.");
+      setError(
+        err.message || "Erreur lors de l'ajout des questions sélectionnées."
+      );
     } finally {
       setImporting(false);
     }
@@ -246,7 +253,10 @@ export default function ImportQuestionsPage() {
           </div>
         ) : quizzes.length === 0 ? (
           <section className="empty-state-card">
-            <h2>Vous n&apos;avez pas encore créé de quiz. Créez votre premier quiz !</h2>
+            <h2>
+              Vous n&apos;avez pas encore créé de quiz. Créez votre premier quiz
+              !
+            </h2>
             <p>
               Créez d&apos;abord un quiz pour pouvoir y importer des questions
               CSV, JSON ou Open Trivia DB.
@@ -470,9 +480,7 @@ export default function ImportQuestionsPage() {
                   disabled={loadingOtdb || importing}
                   onClick={handleFetchOpenTdb}
                 >
-                  {loadingOtdb
-                    ? "Chargement..."
-                    : "🔎 Charger des questions"}
+                  {loadingOtdb ? "Chargement..." : "🔎 Charger des questions"}
                 </button>
               </div>
 
@@ -480,8 +488,8 @@ export default function ImportQuestionsPage() {
                 <div style={{ marginTop: "1.25rem" }}>
                   <div className="panel-header">
                     <span className="muted-text">
-                      {selectedTempIds.length} / {otdbPreview.length} question(s)
-                      sélectionnée(s)
+                      {selectedTempIds.length} / {otdbPreview.length}{" "}
+                      question(s) sélectionnée(s)
                     </span>
                     <button
                       type="button"
@@ -516,7 +524,9 @@ export default function ImportQuestionsPage() {
                                 onClick={(e) => e.stopPropagation()}
                               />
                               <span
-                                className={getDifficultyBadgeClass(q.difficulty)}
+                                className={getDifficultyBadgeClass(
+                                  q.difficulty
+                                )}
                               >
                                 {formatDifficultyLabel(q.difficulty)}
                               </span>

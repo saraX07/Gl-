@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../AuthContext";
-import {
-  deleteQuiz,
-  getTeacherQuizzes,
-  togglePublishQuiz,
-} from "../api";
+import { deleteQuiz, getTeacherQuizzes, togglePublishQuiz } from "../api";
 import Sidebar from "../components/Sidebar";
 import { DEMO_QUIZZES } from "../demoData";
 
@@ -82,7 +78,10 @@ export default function TeacherDashboardPage() {
         <section className="welcome-banner">
           <div>
             <h1>Bonjour, {user?.full_name || "Dr Karim Haddad"} ! 👋</h1>
-            <p>Gérez vos quiz, vos QCM et suivez les performances de vos étudiants.</p>
+            <p>
+              Gérez vos quiz, vos QCM et suivez les performances de vos
+              étudiants.
+            </p>
           </div>
           <Link to="/teacher/quizzes/new" className="btn btn-primary">
             + Créer un quiz 🎯
@@ -147,8 +146,8 @@ export default function TeacherDashboardPage() {
                   <div className="quiz-row-info">
                     <div className="quiz-row-title">{quiz.title}</div>
                     <div className="quiz-row-meta">
-                      {quiz.bank_count} questions · {quiz.duration_minutes} min ·{" "}
-                      {quiz.participants_count} participant(s)
+                      {quiz.bank_count} questions · {quiz.duration_minutes} min
+                      · {quiz.participants_count} participant(s)
                     </div>
                   </div>
 

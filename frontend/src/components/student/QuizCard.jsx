@@ -52,9 +52,7 @@ export default function QuizCard({ quiz, onStart }) {
       </div>
 
       <h3 className="qa-quiz-title">{quiz.title}</h3>
-      {quiz.description && (
-        <p className="qa-quiz-desc">{quiz.description}</p>
-      )}
+      {quiz.description && <p className="qa-quiz-desc">{quiz.description}</p>}
 
       <div className="qa-quiz-meta-list">
         {quiz.teacher_name && (

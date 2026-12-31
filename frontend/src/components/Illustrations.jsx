@@ -7,10 +7,7 @@ export function BrandCapIcon({ className = "brand-cap-svg" }) {
       className={className}
       aria-hidden="true"
     >
-      <path
-        d="M18 6L3 13.5L18 21L33 13.5L18 6Z"
-        fill="currentColor"
-      />
+      <path d="M18 6L3 13.5L18 21L33 13.5L18 6Z" fill="currentColor" />
       <path
         d="M8.5 17.5V24.5C8.5 27.2 12.8 29.5 18 29.5C23.2 29.5 27.5 27.2 27.5 24.5V17.5L18 22.3L8.5 17.5Z"
         fill="currentColor"

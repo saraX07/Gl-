@@ -501,7 +501,9 @@ export default function QuizFormPage() {
                                 type="radio"
                                 name={`correct-${qIndex}`}
                                 checked={c.is_correct}
-                                onChange={() => setCorrectChoice(qIndex, cIndex)}
+                                onChange={() =>
+                                  setCorrectChoice(qIndex, cIndex)
+                                }
                                 title="Bonne réponse"
                               />
                               <span className="choice-letter">
@@ -525,7 +527,9 @@ export default function QuizFormPage() {
                         </div>
                       </div>
                       <label className="field">
-                        <span>💡 Explication de la bonne réponse (optionnelle)</span>
+                        <span>
+                          💡 Explication de la bonne réponse (optionnelle)
+                        </span>
                         <input
                           type="text"
                           value={q.explanation || ""}

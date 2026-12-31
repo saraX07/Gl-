@@ -7,8 +7,9 @@ Create Date: 2026-12-21
 
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision: str = "0005_add_quiz_draw_counts"
 down_revision: Union[str, None] = "0004_add_quiz_category"

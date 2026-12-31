@@ -93,7 +93,9 @@ export default function QuizDetailsModal({ quiz, onClose }) {
           </div>
           <div>
             <span className="muted-text">Durée</span>
-            <strong className="purple-text">{detail.duration_minutes} min</strong>
+            <strong className="purple-text">
+              {detail.duration_minutes} min
+            </strong>
           </div>
           <div>
             <span className="muted-text">Total points</span>

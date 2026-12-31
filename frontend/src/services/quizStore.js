@@ -30,7 +30,10 @@ function computeTotalPoints(quiz) {
   if (qs.length > 0) {
     return Number(
       qs
-        .reduce((sum, q) => sum + Number(q.points ?? quiz.points_correct ?? 2), 0)
+        .reduce(
+          (sum, q) => sum + Number(q.points ?? quiz.points_correct ?? 2),
+          0
+        )
         .toFixed(2)
     );
   }

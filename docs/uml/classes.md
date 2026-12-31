@@ -3,7 +3,7 @@
 ```mermaid
 classDiagram
     class User {
-        +int id
+        +UUID id
         +string full_name
         +string email
         +string password_hash
@@ -12,66 +12,64 @@ classDiagram
     }
 
     class Quiz {
-        +int id
-        +int teacher_id
+        +UUID id
+        +UUID teacher_id
         +string title
         +string description
-        +int duration_minutes
-        +int network_grace_seconds
-        +float points_correct
-        +float points_wrong
+        +string category
+        +int duration
+        +int questions_count
         +int easy_count
         +int medium_count
         +int hard_count
+        +numeric points_correct
+        +numeric points_wrong
         +bool is_published
         +datetime created_at
     }
 
     class Question {
-        +int id
-        +int quiz_id
-        +string prompt
+        +UUID id
+        +UUID quiz_id
+        +string question_text
         +string difficulty
+        +numeric points
         +string explanation
         +datetime created_at
     }
 
     class Choice {
-        +int id
-        +int question_id
-        +string label
+        +UUID id
+        +UUID question_id
+        +string choice_text
         +bool is_correct
     }
 
     class Attempt {
-        +int id
-        +int quiz_id
-        +int student_id
-        +string status
+        +UUID id
+        +UUID student_id
+        +UUID quiz_id
         +datetime started_at
-        +datetime expires_at
         +datetime submitted_at
-        +float score
-        +float max_score
-        +int correct_count
-        +int wrong_count
-        +int blank_count
+        +numeric score
+        +string status
+        +datetime created_at
     }
 
     class AttemptQuestion {
-        +int id
-        +int attempt_id
-        +int question_id
-        +int display_order
+        +UUID id
+        +UUID attempt_id
+        +UUID question_id
+        +int question_order
     }
 
     class AttemptAnswer {
-        +int id
-        +int attempt_id
-        +int question_id
-        +int selected_choice_id
+        +UUID id
+        +UUID attempt_question_id
+        +UUID choice_id
         +bool is_correct
-        +float points_awarded
+        +numeric points_earned
+        +datetime answered_at
     }
 
     User "1" --> "0..*" Quiz : crée
@@ -80,5 +78,6 @@ classDiagram
     Quiz "1" --> "0..*" Attempt : reçoit
     Question "1" *-- "2..6" Choice : propose
     Attempt "1" *-- "1..*" AttemptQuestion : fige
-    Attempt "1" *-- "0..*" AttemptAnswer : enregistre
+    AttemptQuestion "1" -- "0..1" AttemptAnswer : enregistre
+    Choice "1" -- "0..*" AttemptAnswer : sélectionnée
 ```

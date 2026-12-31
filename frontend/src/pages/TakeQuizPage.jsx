@@ -212,7 +212,10 @@ export default function TakeQuizPage() {
     );
   }
 
-  if (!attempt || (isExpired && (!attempt.questions || attempt.questions.length === 0))) {
+  if (
+    !attempt ||
+    (isExpired && (!attempt.questions || attempt.questions.length === 0))
+  ) {
     return (
       <div className="qa-exam-shell">
         <div className="qa-exam-container">
@@ -221,11 +224,13 @@ export default function TakeQuizPage() {
               fatalStatus === 403
                 ? "Accès refusé"
                 : isExpired
-                ? "Tentative expirée"
-                : "Tentative indisponible"
+                  ? "Tentative expirée"
+                  : "Tentative indisponible"
             }
             message={error || "Impossible de récupérer cette tentative."}
-            onRetry={!isExpired && fatalStatus !== 403 ? loadAttempt : undefined}
+            onRetry={
+              !isExpired && fatalStatus !== 403 ? loadAttempt : undefined
+            }
           />
           <div>
             <Link to="/student/dashboard" className="btn btn-outline">
@@ -319,9 +324,7 @@ export default function TakeQuizPage() {
               onSelectChoice={handleSelectChoice}
               disabled={isLocked}
               saveState={
-                currentQuestion
-                  ? saveStates[String(currentQuestion.id)]
-                  : null
+                currentQuestion ? saveStates[String(currentQuestion.id)] : null
               }
             />
 
@@ -386,7 +389,8 @@ export default function TakeQuizPage() {
               <ShieldCheck size={16} aria-hidden="true" />
               <span>
                 Le délai et la correction sont gérés exclusivement par le
-                serveur. Aucune bonne réponse n&apos;est affichée pendant le quiz.
+                serveur. Aucune bonne réponse n&apos;est affichée pendant le
+                quiz.
               </span>
             </div>
           </aside>

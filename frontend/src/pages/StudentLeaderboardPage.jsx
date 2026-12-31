@@ -9,10 +9,7 @@ import {
   StatCard,
   StudentLayout,
 } from "../components/student";
-import {
-  getQuizLeaderboard,
-  getStudentQuizzes,
-} from "../services/studentApi";
+import { getQuizLeaderboard, getStudentQuizzes } from "../services/studentApi";
 
 function getInitials(name = "") {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -138,8 +135,8 @@ export default function StudentLeaderboardPage() {
           />
           <h2>Aucun quiz publié</h2>
           <p>
-            Le classement s&apos;affichera dès qu&apos;un quiz sera publié par un
-            enseignant.
+            Le classement s&apos;affichera dès qu&apos;un quiz sera publié par
+            un enseignant.
           </p>
         </div>
       ) : leaderboard && entries.length === 0 ? (
@@ -283,10 +280,7 @@ export default function StudentLeaderboardPage() {
                 </span>
               </div>
 
-              <LeaderboardTable
-                entries={entries}
-                currentStudentId={user?.id}
-              />
+              <LeaderboardTable entries={entries} currentStudentId={user?.id} />
             </section>
           </>
         )
